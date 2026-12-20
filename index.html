@@ -37,6 +37,7 @@ small{color:var(--mut)}#out{font-size:13px;color:var(--ink);margin-top:4px}
 .seg button{flex:1;padding:10px 0;border:0;background:var(--bg);color:var(--ink);font-size:15px}
 .seg button.on{background:var(--acc);color:#fff}
 .btn{min-height:44px}
+.mres div{margin:5px 0;font-size:13px}.mres .big{font-size:15px}.shn{margin:10px 0 2px;font-size:12px;color:var(--mut)}#mviz svg{max-height:300px;border:1px solid var(--line);border-radius:6px}
 </style>
 <script>/** @license
  *
@@ -472,6 +473,23 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
   <div id="msg"></div>
   <small>SVG opens 1:1 in mm in Fusion, Illustrator, Inkscape, LightBurn. DXF layers: CUT, NET, HOLES, LABEL (no dimensions).</small>
 </div>
+<div class="card" id="matcard">
+  <b>Material needed</b>
+  <div class="grid" style="margin-top:8px">
+    <label>Quantity to make<input id="qty" type="number" min="1" step="1" inputmode="numeric" value="1"></label>
+    <label>Stock<select id="sk"><option value="1250x2500">1250 x 2500 mm</option><option value="1500x3000">1500 x 3000 mm</option><option value="1000x2000">1000 x 2000 mm</option><option value="1220x2440">1220 x 2440 mm (4x8 ft)</option><option value="600x1200">600 x 1200 mm</option><option value="custom">Custom sheet</option><option value="roll">Roll / coil (width only)</option></select></label>
+    <label style="display:none">Sheet / roll width<input class="uv" id="sw" type="number" step="any" inputmode="decimal" value="125"></label>
+    <label style="display:none">Sheet length<input class="uv" id="sl" type="number" step="any" inputmode="decimal" value="250"></label>
+    <label>Cut gap (kerf + spacing)<input class="uv" id="gap" type="number" step="any" inputmode="decimal" value="0.3"></label>
+    <label>Sheet edge margin<input class="uv" id="edge" type="number" step="any" inputmode="decimal" value="0.5"></label>
+    <label>Rotate pieces<select id="rot"><option value="1">Allowed</option><option value="0">No (grain direction)</option></select></label>
+    <label>Material (for weight)<select id="den"><option value="7.85">Mild steel</option><option value="8.0">Stainless</option><option value="2.7">Aluminium</option><option value="8.96">Copper</option><option value="8.5">Brass</option><option value="0">Skip weight</option></select></label>
+    <label>Price per sheet (per metre if roll)<input id="price" type="number" step="any" inputmode="decimal" placeholder="optional"></label>
+  </div>
+  <div id="mres" class="mres" style="margin-top:8px"></div>
+  <div id="mviz"></div>
+  <small>Layout packs each piece's bounding rectangle, so it is a safe buy quantity. Tight interlocking of curved shapes by hand can save more.</small>
+</div>
 <div class="card">
   <b>Print template (1:1)</b>
   <div class="grid" style="margin-top:8px">
@@ -487,7 +505,7 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
 </div>
 <script>
 window.onerror=function(m,u,l){var w=document.getElementById('warn');if(w){w.style.display='block';w.textContent='Error: '+m+' (line '+l+')'}};
-var $=function(i){return document.getElementById(i)},P=[],U=10,lastU=10,GW=0,GH=0,TS=1,VB=[0,0,1,1];
+var $=function(i){return document.getElementById(i)},P=[],U=10,lastU=10,GW=0,GH=0,TS=1,VB=[0,0,1,1],PARTS=[];
 var UN={mm:1,cm:10,'in':25.4,ft:304.8};
 function num(i){var v=parseFloat($('f_'+i).value);return isFinite(v)?v:0}
 function v(i){return num(i)*U}
@@ -564,7 +582,7 @@ function disc(){
   dim(0,R,d,R,-(R+ds),'Ø '+fmt(d));if(ring)dim(R-di/2,R,R+di/2,R,0,'Ø '+fmt(di));
 }
 function face(ox,oy,w,h,fl,fr,fb,a,name,holes,hd,hp){
-  var p=[];
+  var i0=P.length,p=[];
   if(fb)p.push([0,-a],[w,-a],[w,0]);else p.push([0,0],[w,0]);
   if(fr)p.push([w+a,0],[w+a,h],[w,h]);else p.push([w,h]);
   if(fl){p.push([0,h],[-a,h],[-a,0]);if(fb)p.push([0,0])}else p.push([0,h]);
@@ -577,6 +595,7 @@ function face(ox,oy,w,h,fl,fr,fb,a,name,holes,hd,hp){
     if(fb)run(w).forEach(function(x){circ(ox+x,oy-a/2,hd/2,'HOLES')});
   }
   txt(ox+w*.1,oy+h*.45,Math.min(w,h)*.12,name);
+  PARTS.push({n:name,i0:i0,i1:P.length});
 }
 function box(){
   var L=v('L'),W=v('W'),H=v('H'),a=v('tab'),j=sel('j'),hd=v('hd'),hp=v('hp');
@@ -610,10 +629,10 @@ function buildForm(){
   $('fs').querySelectorAll('input,select').forEach(function(e){e.oninput=render});
   render();
 }
-function bbox(inc){
+function bbox(inc,L){
   var x0=1e18,y0=1e18,x1=-1e18,y1=-1e18;
   function pt(x,y){if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}
-  P.forEach(function(p){
+  (L||P).forEach(function(p){
     if(p.t==='l'){pt(p.x1,p.y1);pt(p.x2,p.y2)}
     else if(p.t==='c'){pt(p.cx-p.r,p.cy-p.r);pt(p.cx+p.r,p.cy+p.r)}
     else if(p.t==='a'){for(var i=0;i<=60;i++){var an=(p.a0+(p.a1-p.a0)*i/60)*Math.PI/180;pt(p.cx+p.r*Math.cos(an),p.cy+p.r*Math.sin(an))}}
@@ -674,13 +693,13 @@ function svgFile(){
   return '<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="'+f4(w)+'mm" height="'+f4(h)+'mm" viewBox="0 0 '+f4(w)+' '+f4(h)+'">'+svgBody(true,h,0)+'</svg>';
 }
 function render(){
-  P=[];SH[$('shape').value].b();
-  if(!P.some(function(p){return p.t==='l'||p.t==='a'||p.t==='c'})){GW=0;$('sv').innerHTML='';$('out').textContent='Enter valid dimensions.';pinfo();return}
+  P=[];PARTS=[];SH[$('shape').value].b();
+  if(!P.some(function(p){return p.t==='l'||p.t==='a'||p.t==='c'})){GW=0;$('sv').innerHTML='';$('out').textContent='Enter valid dimensions.';pinfo();mat();return}
   var g=bbox(false);shift(-g[0],-g[1]);g=bbox(false);
   var w=g[2],h=g[3],ts=Math.max(w,h)*.04,f=bbox(true),m=ts*3;GW=w;GH=h;TS=ts;VB=[f[0]-m,h-f[3]-m,f[2]-f[0]+2*m,f[3]-f[1]+2*m];
   $('sv').setAttribute('viewBox',VB.map(f4).join(' '));
   $('sv').innerHTML=svgBody(false,h,ts);
-  $('out').innerHTML='Sheet needed: <b>'+fmt(w)+' × '+fmt(h)+' '+$('unit').value+'</b>'+(tt()>0?'<br><small>Developed on the mid-line for '+fmt(tt())+' '+$('unit').value+' material</small>':'');pinfo();
+  $('out').innerHTML='Sheet needed: <b>'+fmt(w)+' × '+fmt(h)+' '+$('unit').value+'</b>'+(tt()>0?'<br><small>Developed on the mid-line for '+fmt(tt())+' '+$('unit').value+' material</small>':'');pinfo();mat();
 }
 function msg(t){$('msg').textContent=t}
 async function save(name,data){
@@ -803,7 +822,7 @@ async function savePdf(){
 }
 $('unit').onchange=function(){
   U=UN[$('unit').value];
-  document.querySelectorAll('#fs input:not([data-i]),#mt').forEach(function(e){e.value=Number((parseFloat(e.value||0)*lastU/U).toFixed(4))});
+  document.querySelectorAll('#fs input:not([data-i]),#mt,.uv').forEach(function(e){e.value=Number((parseFloat(e.value||0)*lastU/U).toFixed(4))});
   lastU=U;render()};
 $('b-svg').onclick=function(){save($('shape').value+'-pattern.svg',svgFile())};
 $('b-dxf').onclick=function(){save($('shape').value+'-pattern.dxf',dxf())};
@@ -811,6 +830,76 @@ $('b-copy').onclick=async function(){try{await navigator.clipboard.writeText(dxf
 $('b-jpg').onclick=saveJpg;$('b-pdf').onclick=savePdf;
 $('mt').oninput=$('ref').onchange=render;
 ['paper','ori','pm','po'].forEach(function(i){$(i).onchange=pinfo});
+function isGeo(p){return p.t==='l'||p.t==='a'||p.t==='c'}
+function pack(items,SW,SH,g,e,rot){
+  var W=SW-2*e+g,H=(SH?SH-2*e:1e7)+g,sheets=[];
+  function put(sh,it){
+    var best=null;
+    sh.fr.forEach(function(f){[[it.w,it.h,0],[it.h,it.w,1]].forEach(function(o,oi){
+      if(oi&&(!rot||it.w===it.h))return;
+      var w=o[0]+g,h=o[1]+g;
+      if(w<=f[2]+1e-9&&h<=f[3]+1e-9){var a=Math.min(f[2]-w,f[3]-h),b=Math.max(f[2]-w,f[3]-h);
+        if(!best||a<best.a||(a===best.a&&b<best.b))best={a:a,b:b,x:f[0],y:f[1],w:o[0],h:o[1],r:o[2]}}})});
+    if(!best)return false;
+    var px=best.x,py=best.y,pw=best.w+g,ph=best.h+g,nf=[];
+    sh.fr.forEach(function(f){
+      if(px>=f[0]+f[2]||px+pw<=f[0]||py>=f[1]+f[3]||py+ph<=f[1]){nf.push(f);return}
+      if(px>f[0])nf.push([f[0],f[1],px-f[0],f[3]]);
+      if(px+pw<f[0]+f[2])nf.push([px+pw,f[1],f[0]+f[2]-px-pw,f[3]]);
+      if(py>f[1])nf.push([f[0],f[1],f[2],py-f[1]]);
+      if(py+ph<f[1]+f[3])nf.push([f[0],py+ph,f[2],f[1]+f[3]-py-ph]);
+    });
+    sh.fr=nf.filter(function(a,i){return !nf.some(function(b,j){return i!==j&&a[0]>=b[0]-1e-9&&a[1]>=b[1]-1e-9&&a[0]+a[2]<=b[0]+b[2]+1e-9&&a[1]+a[3]<=b[1]+b[3]+1e-9&&(i>j||a[0]!==b[0]||a[1]!==b[1]||a[2]!==b[2]||a[3]!==b[3])})});
+    sh.pl.push({it:it,x:best.x+e,y:best.y+e,w:best.w,h:best.h,r:best.r});return true;
+  }
+  items.sort(function(a,b){return Math.max(b.w,b.h)-Math.max(a.w,a.h)||b.w*b.h-a.w*a.h});
+  items.forEach(function(it){var ok=false;for(var s=0;s<sheets.length&&!ok;s++)ok=put(sheets[s],it);
+    if(!ok){var sh={fr:[[0,0,W,H]],pl:[]};if(put(sh,it))sheets.push(sh);else it.fail=true}});
+  return sheets;
+}
+function partSvg(q){
+  if(q.s)return q.s;var save=P;P=JSON.parse(JSON.stringify(q.L));shift(-q.x,-q.y);q.s=svgBody(false,q.h,1);P=save;return q.s;
+}
+function mat(){
+  var R=$('mres'),V=$('mviz');
+  if(!GW){R.innerHTML='';V.innerHTML='';return}
+  if(!PARTS.length)PARTS=[{n:SN[$('shape').value],i0:0,i1:P.length}];
+  PARTS.forEach(function(q){q.L=P.slice(q.i0,q.i1).filter(isGeo);var b=bbox(false,q.L);q.x=b[0];q.y=b[1];q.w=b[2]-b[0];q.h=b[3]-b[1];q.s=null});
+  var un=$('unit').value,k=$('sk').value,roll=k==='roll',cu=roll||k==='custom',SW,SH;
+  $('sw').parentNode.style.display=cu?'':'none';$('sl').parentNode.style.display=k==='custom'?'':'none';
+  if(cu){SW=(parseFloat($('sw').value)||0)*U;SH=roll?0:(parseFloat($('sl').value)||0)*U}else{var a=k.split('x');SW=+a[0];SH=+a[1]}
+  if(SW<=0||(!roll&&SH<=0)){R.textContent='Enter the sheet size.';V.innerHTML='';return}
+  var q=Math.max(1,Math.round(parseFloat($('qty').value)||1)),g=Math.max(0,parseFloat($('gap').value)||0)*U,e=Math.max(0,parseFloat($('edge').value)||0)*U;
+  var items=[],set=0;
+  PARTS.forEach(function(p,i){set+=p.w*p.h;for(var c=0;c<q;c++)items.push({w:p.w,h:p.h,pi:i})});
+  var sheets=pack(items,SW,SH,g,e,$('rot').value==='1'),bad=items.filter(function(i){return i.fail})[0];
+  var A=function(x){return String(Number((x/(U*U)).toFixed(U>=25?2:1)))+' '+un+'\u00b2'+(x>=1e5?' ('+(x/1e6).toFixed(3)+' m\u00b2)':'')};
+  var D=function(x){return fmt(x)},den=parseFloat($('den').value)||0,t=tt();
+  var kg=function(x){return den&&t>0?' \u00b7 '+(x*t*den/1e6).toFixed(1)+' kg':''};
+  if(bad){var pp=PARTS[bad.pi];R.innerHTML='<div style="color:var(--acc)"><b>Does not fit:</b> '+esc(pp.n)+' is '+D(pp.w)+' \u00d7 '+D(pp.h)+' '+un+', bigger than the sheet or roll after margins. Use a bigger stock size.</div>';V.innerHTML='';return}
+  var n=sheets.length,len=0;
+  if(roll){sheets[0].pl.forEach(function(p){len=Math.max(len,p.y+p.h)});len+=e}
+  var sa=roll?SW*len:SW*SH,buy=roll?sa:n*sa,pr=parseFloat($('price').value)||0,cost=roll?pr*len/1000:pr*n;
+  var desc=PARTS.length>1?PARTS.map(function(p){return esc(p.n)+' '+D(p.w)+'\u00d7'+D(p.h)}).join(' \u00b7 '):D(PARTS[0].w)+' \u00d7 '+D(PARTS[0].h)+' '+un;
+  var h='<div><b>1 piece:</b> '+desc+' \u00b7 '+A(set)+kg(set)+'</div>';
+  h+='<div><b>'+q+' pieces, no losses:</b> '+A(set*q)+kg(set*q)+(roll?'':' = '+(set*q/sa).toFixed(2)+' sheets')+'</div>';
+  h+='<div class="big"><b>Buy: '+(roll?D(len)+' '+un+' length of '+D(SW)+' '+un+' wide roll':n+' sheet'+(n>1?'s':'')+' of '+D(SW)+' \u00d7 '+D(SH)+' '+un)+'</b> \u00b7 '+Math.round(set*q/buy*100)+'% used</div>';
+  h+='<div>Total bought: '+A(buy)+kg(buy)+' \u00b7 waste '+A(buy-set*q)+(pr?' \u00b7 cost <b>'+(Math.round(cost*100)/100)+'</b>':'')+'</div>';
+  R.innerHTML=h;
+  var s0=SW*.01,v='';
+  sheets.slice(0,12).forEach(function(sh,si){
+    var Hs=roll?len:SH,ua=0,body='';
+    sh.pl.forEach(function(p){
+      ua+=p.w*p.h;var q2=PARTS[p.it.pi],tr=p.r?'translate('+f4(p.x+p.w)+' '+f4(p.y)+') rotate(90)':'translate('+f4(p.x)+' '+f4(p.y)+')';
+      body+='<rect x="'+f4(p.x)+'" y="'+f4(p.y)+'" width="'+f4(p.w)+'" height="'+f4(p.h)+'" fill="var(--acc)" fill-opacity=".10" stroke="var(--mut)" stroke-width="0.8" stroke-dasharray="3 2" vector-effect="non-scaling-stroke"/><g transform="'+tr+'">'+partSvg(q2)+'</g>';
+      if(PARTS.length>1)body+='<text x="'+f4(p.x+p.w/2)+'" y="'+f4(p.y+p.h/2)+'" font-size="'+f4(Math.max(SW,Hs)*.016)+'" text-anchor="middle" fill="var(--mut)">'+esc(q2.n)+'</text>';
+    });
+    v+='<div class="shn">Sheet '+(si+1)+' of '+n+' \u00b7 '+sh.pl.length+' pieces \u00b7 '+Math.round(ua/(SW*Hs)*100)+'% filled</div><svg xmlns="http://www.w3.org/2000/svg" viewBox="'+f4(-s0)+' '+f4(-s0)+' '+f4(SW+2*s0)+' '+f4(Hs+2*s0)+'"><rect x="0" y="0" width="'+f4(SW)+'" height="'+f4(Hs)+'" fill="none" stroke="var(--mut)" stroke-width="1.5" vector-effect="non-scaling-stroke"/>'+body+'</svg>';
+  });
+  if(n>12)v+='<div class="shn">+ '+(n-12)+' more sheets (same layout style)</div>';
+  V.innerHTML=v;
+}
+['qty','sk','sw','sl','gap','edge','rot','den','price'].forEach(function(i){$(i).oninput=$(i).onchange=mat});
 var Z=1;function zoom(f){Z=f?Math.min(8,Math.max(1,Z*f)):1;$('sv').style.width=Z*100+'%';$('sv').style.maxHeight=Z>1?'none':''}
 $('zi').onclick=function(){zoom(1.5)};$('zo').onclick=function(){zoom(1/1.5)};$('zf').onclick=function(){zoom(0)};
 function segSync(){document.querySelectorAll('#useg button').forEach(function(b){b.classList.toggle('on',b.dataset.u===$('unit').value)})}
