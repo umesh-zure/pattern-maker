@@ -668,6 +668,156 @@ function box(){
   row([['FRONT',L,H,eb,eb,ea,ed],['BACK',L,H,eb,eb,ea,ed]],Math.max(H+ed,W+ee)+gy);
   row([['LEFT',W,H,ec,ec,ea,ed],['RIGHT',W,H,ec,ec,ea,ed],['BOTTOM',L,W,ee,ee,ee,ee]].concat(sel('lid')?[['LID',L,W,ee,ee,ee,ee]]:[]),0);
 }
+function flipMy(startIdx){
+  var Hm=0,i,p,j,ys;
+  for(i=startIdx;i<P.length;i++){p=P[i];
+    ys=[];if(p.t==='l'||p.t==='d'){ys=[p.y1,p.y2]}else if(p.y!==undefined)ys=[p.y];
+    for(j=0;j<ys.length;j++)if(ys[j]>Hm)Hm=ys[j]}
+  for(i=startIdx;i<P.length;i++){p=P[i];
+    if(p.t==='l'||p.t==='d'){p.y1=Hm-p.y1;p.y2=Hm-p.y2;if(p.t==='d')p.off=-p.off}
+    else if(p.y!==undefined)p.y=Hm-p.y}
+}
+function solveS(span,sw,g){
+  var c=(span-g)/(sw+g),n0=Math.floor(c);
+  var cands=[[n0,(span-n0*sw)/(n0+1)],[n0+1,(span-(n0+1)*sw)/(n0+2)]];
+  var n=n0,gp=-1;
+  cands.forEach(function(cd){var nn=cd[0],gg=cd[1];
+    if(nn<1||gg<=0)return;
+    if(gp<0||Math.abs(gg-g)<Math.abs(gp-g)){n=nn;gp=gg}});
+  if(gp<0){n=Math.max(1,Math.floor(span/sw));gp=(span-n*sw)/(n+1)}
+  return {n:n,g:gp,pitch:sw+gp};
+}
+function secA(w,wall){return wall>0?w*w-(w-2*wall)*(w-2*wall):w*w}
+function sbarDraw(){
+  var w=v('w'),ang=num('ang'),L=v('L'),tw=v('tw'),A=v('eA'),B=v('eB'),Dd=v('eD');
+  if(!(w>0&&L>0))return;
+  var th=ang*Math.PI/180,rise=Math.tan(th)*w,WW=w/Math.cos(th);
+  var wrapW=4*w+Dd,wrapH=Math.abs(rise)+A+B;
+  var i0=P.length;
+  ln(0,0,L,0,'CUT');ln(L,0,L,w,'CUT');ln(L,w,0,w,'CUT');ln(0,w,0,0,'CUT');
+  dim(0,w,L,w,-30,fmt(L));
+  P.push({t:'n',x:L/2,y:w/2+4,s:'BAR STOCK '+fmt(w)+' side \u00d7 '+fmt(L)});
+  PARTS=[{n:'Bar stock '+fmt(w)+'\u00d7'+fmt(L)+(tw>0?', wall '+fmt(tw):', solid'),q:sel('n')||1,i0:i0,i1:P.length,
+          vol:secA(w,tw)*L,ar:L*w,sec:fmt(w)+'\u00d7'+fmt(w)+(tw>0?' wall '+fmt(tw):' solid')}];
+  var wy=90;
+  ln(0,wy,wrapW,wy,'CUT');ln(wrapW,wy,wrapW,wy+wrapH,'CUT');ln(wrapW,wy+wrapH,0,wy+wrapH,'CUT');ln(0,wy+wrapH,0,wy,'CUT');
+  for(var i=1;i<4;i++)ln(i*w,wy,i*w,wy+wrapH,'NET');
+  if(Dd>0)ln(4*w,wy,4*w,wy+wrapH,'NET');
+  var pl=[[0,wy+A+rise],[w,wy+A],[2*w,wy+A],[3*w,wy+A+rise],[4*w,wy+A+rise]];
+  for(var i=1;i<pl.length;i++)ln(pl[i-1][0],pl[i-1][1],pl[i][0],pl[i][1],'CUT');
+  for(var i=0;i<4;i++)P.push({t:'b',x:(i+0.5)*w,y:wy+wrapH+16,s:'F'+(i+1)});
+  P.push({t:'n',x:2*w,y:wy+wrapH+44,s:'F1+F3 slant at '+ang+'\u00b0. F2+F4 square cut. '});
+  P.push({t:'n',x:2*w,y:wy+wrapH+72,s:'Cut along the line, wrap round the bar, tape tight, mark each face, saw at '+ang+'\u00b0.'});
+  dim(0,wy+wrapH,wrapW,wy+wrapH,86,fmt(wrapW));
+  dim(wrapW,wy,wrapW,wy+wrapH,40,fmt(wrapH));
+  var fy=wy+wrapH+92,fx2=40;
+  ln(fx2,fy,fx2+WW,fy,'CUT');ln(fx2+WW,fy,fx2+WW,fy+w,'CUT');ln(fx2+WW,fy+w,fx2,fy+w,'CUT');ln(fx2,fy+w,fx2,fy,'CUT');
+  dim(fx2,fy+w,fx2+WW,fy+w,-36,fmt(WW));
+  dim(fx2+WW,fy,fx2+WW,fy+w,30,fmt(w));
+  P.push({t:'n',x:fx2+WW/2,y:fy+w+22,s:'True shape of the cut face at '+ang+'\u00b0 \u2014 use to check the saw angle.'});
+  P.push({t:'n',x:20,y:fy+w+52,s:'Piece: '+fmt(L)+' long bar, '+(sel('n')||1)+' piece(s). Wrap is '+fmt(wrapW)+' round \u00d7 '+fmt(wrapH)+' tall.'});
+  TCAP=Math.max(w*0.16,26);
+  flipMy(i0);
+}
+function sgrilleDraw(){
+  var W=v('wg'),H=v('hg'),ts=v('ts'),tw=v('tw'),ss=v('ss'),swt=v('swt'),gp=v('gp'),eX=v('eX'),
+      horiz=sel('go')===0,mit=sel('gj')===0;
+  if(!(W>0&&H>0&&ts>0&&ss>0))return;
+  var span=horiz?H:W,run=horiz?W:H;
+  var inner=span-2*ts,run2=run-2*ts;
+  if(!(inner>0&&run2>0))return;
+  var sl=solveS(inner,ss,gp),N=Math.min(sl.n,120),G=sl.g,pitch=ss+G;
+  var i0=P.length;
+  var bx=ts,by=ts,bw=W-2*ts,bh=H-2*ts;
+  ln(0,0,W,0,'CUT');ln(W,0,W,H,'CUT');ln(W,H,0,H,'CUT');ln(0,H,0,0,'CUT');
+  ln(bx,by,bx+bw,by,'NET');ln(bx+bw,by,bx+bw,by+bh,'NET');ln(bx+bw,by+bh,bx,by+bh,'NET');ln(bx,by+bh,bx,by,'NET');
+  if(mit){ln(0,0,bx,by,'CUT');ln(W,0,bx+bw,by,'CUT');ln(0,H,ts,H-ts,'CUT');ln(W,H,W-ts,H-ts,'CUT')}
+  for(var i=0;i<N;i++){
+    var o=(i+1)*pitch-ss;
+    if(horiz){
+      var yy=by+o;
+      ln(bx,yy,bx+bw,yy,'CUT');ln(bx,yy+ss,bx+bw,yy+ss,'CUT');ln(bx,yy,bx,yy+ss,'CUT');ln(bx+bw,yy,bx+bw,yy+ss,'CUT');
+      ln(bx,yy+ss/2,bx+bw,yy+ss/2,'NET');
+      P.push({t:'b',x:bx+bw+12,y:yy+ss/2,s:String(i+1)});
+    }else{
+      var xx=bx+o;
+      ln(xx,by,xx,by+bh,'CUT');ln(xx+ss,by,xx+ss,by+bh,'CUT');ln(xx,by,xx+ss,by,'CUT');ln(xx+ss,by,xx+ss,by+bh,'CUT');
+      ln(xx+ss/2,by,xx+ss/2,by+bh,'NET');
+      P.push({t:'b',x:xx+ss/2,y:by-12,s:String(i+1)});
+    }
+  }
+  for(var i=0;i<=N;i++){var o2=i*pitch-G;
+    if(horiz){if(o2>=-0.01&&o2<=inner+0.01)ln(bx-22,by+o2,bx-14,by+o2,'NET')}
+    else{if(o2>=-0.01&&o2<=inner+0.01)ln(bx+o2,by-22,bx+o2,by-14,'NET')}
+  }
+  P.push({t:'n',x:bx+10,y:-30,s:'PITCH '+fmt(pitch)+' = '+N+' slats \u00d7 '+fmt(ss)+' + '+(N+1)+' gaps \u00d7 '+fmt(G)+' (asked '+fmt(gp)+')'});
+  var dA=Math.max(30,Math.round(span*0.09)),dB=dA+Math.max(48,Math.round(span*0.08));
+  if(horiz){
+    dim(0,H,W,H,68,fmt(W));
+    dim(-dA,ts,-dA,H-ts,30,fmt(inner)+' inside');
+    dim(-dB,0,-dB,H,38,fmt(H));
+  }else{
+    dim(0,H,W,H,68,fmt(W));
+    dim(-dA,0,-dA,H,30,fmt(H));
+    dim(-dB,ts,-dB,H-ts,38,fmt(inner)+' inside');
+  }
+  var iLE=P.length;
+  var px=40,py=0;
+  function tails3(a,b3,c,d,horizT){
+    if(eX<=0)return;
+    if(horizT){ln(a-eX,b3,a,b3,'NET');ln(c,b3,c+eX,b3,'NET')}
+    else{ln(c,b3-eX,c,b3,'NET');ln(c,d,c,d+eX,'NET')}
+  }
+  if(mit){
+    var oy=py;
+    ln(px,oy,px+W,oy,'CUT');ln(px+W,oy,px+W-ts,oy+ts,'CUT');ln(px+W-ts,oy+ts,px+ts,oy+ts,'CUT');
+    ln(px+ts,oy+ts,px,oy,'CUT');
+    tails3(px,oy,px+W,oy,1);
+    dim(px,oy+ts,px+W,oy+ts,-26,fmt(W));
+  }else{
+    var oy=py;
+    ln(px,oy,px+W,oy,'CUT');ln(px+W,oy,px+W,oy+ts,'CUT');ln(px+W,oy+ts,px,oy+ts,'CUT');ln(px,oy+ts,px,oy,'CUT');
+    tails3(px,oy,px+W,oy,1);
+    dim(px,oy,px+W,oy,-26,fmt(W));
+  }
+  var i1=P.length;
+  var qx=px+W+190;
+  if(mit){
+    var oy=py;
+    ln(qx,oy,qx,oy+span,'CUT');ln(qx,oy,qx+ts,oy+ts,'CUT');ln(qx+ts,oy+ts,qx+ts,oy+span-ts,'CUT');
+    ln(qx+ts,oy+span-ts,qx,oy+span,'CUT');
+    tails3(qx,oy,qx,oy+span,0);
+    dim(qx,oy,qx,oy+span,38,fmt(span));
+  }else{
+    var oy=py;
+    ln(qx,oy,qx+ts,oy,'CUT');ln(qx+ts,oy,qx+ts,oy+span-2*ts,'CUT');
+    ln(qx+ts,oy+span-2*ts,qx,oy+span-2*ts,'CUT');ln(qx,oy+span-2*ts,qx,oy,'CUT');
+    tails3(qx,oy,qx,oy+span-2*ts,0);
+    dim(qx,oy,qx,oy+span-2*ts,38,fmt(span-2*ts));
+  }
+  var i2=P.length;
+  var sy3=py+span+140,sx3=px+eX;
+  ln(sx3,sy3,sx3+run2,sy3,'CUT');ln(sx3+run2,sy3,sx3+run2,sy3+ss,'CUT');
+  ln(sx3+run2,sy3+ss,sx3,sy3+ss,'CUT');ln(sx3,sy3+ss,sx3,sy3,'CUT');
+  if(eX>0){ln(px,sy3,sx3,sy3,'NET');ln(sx3+run2,sy3,sx3+run2+eX,sy3,'NET');
+    P.push({t:'b',x:px+Math.max(eX/2,10),y:sy3-12,s:'C'})}
+  ln(sx3,sy3+ss,sx3,sy3,'NET');
+  ln(sx3,sy3+ss/2,sx3+run2,sy3+ss/2,'NET');
+  dim(px,sy3,px+eX+run2+eX,sy3,-30,fmt(run2+2*eX));
+  dim(px+eX+run2+eX,sy3,px+eX+run2+eX,sy3+ss,30,fmt(ss));
+  var i3=P.length;
+  var secF=fmt(ts)+'\u00d7'+fmt(ts)+(tw>0?' wall '+fmt(tw):' solid'),
+      secS=fmt(ss)+'\u00d7'+fmt(ss)+(swt>0?' wall '+fmt(swt):' solid');
+  PARTS=[{n:mit?'Mitered frame member, long face '+fmt(W)+': make 2':'Top/bottom frame '+fmt(W)+': make 2',
+          q:2,i0:iLE,i1:i1,vol:secA(ts,tw)*(mit?(W-ts):W),ar:(mit?(W-ts):W)*ts,sec:secF},
+         {n:mit?'Mitered frame member, long face '+fmt(span)+': make 2':'Left/right frame '+fmt(span-2*ts)+': make 2',
+          q:2,i0:i1,i1:i2,vol:secA(ts,tw)*(mit?(span-ts):(span-2*ts)),ar:(mit?(span-ts):(span-2*ts))*ts,sec:secF},
+         {n:'Slat '+fmt(run2)+' long \u00d7'+fmt(ss)+': make '+N,
+          q:N,i0:i2,i1:i3,vol:secA(ss,swt)*run2,ar:run2*ss,sec:secS}];
+  TCAP=Math.max(W,H)*0.03;
+  flipMy(i0);
+}
+
 var SH={
  cone:{n:'Cone / frustum',b:cone,f:[['d1','Top width (across)',6,0,'D1'],['d2','Bottom width (across)',10,0,'D2'],['h','Height',10,0,'H']],
   e:[['eA','Top edge (small end)',0,0,'A'],['eB','Bottom edge (big end)',0,0,'B'],['eC','Seam edge (flat side)',0,0,'C'],['eD','Seam edge (slanted side)',1,0,'D']]},
@@ -678,7 +828,11 @@ var SH={
  frus:{n:'Pyramid / prism',b:frus,f:[['n','Number of sides',4,'i','N'],['sb','Bottom side length',10,0,'S1'],['st','Top side length (same = straight prism)',6,0,'S2'],['h','Height',10,0,'H']],
   e:[['eA','Top edge',0,0,'A'],['eB','Bottom edge',0,0,'B'],['eC','Seam edge (first side)',0,0,'C'],['eD','Seam edge (last side)',1,0,'D']]},
  disc:{n:'Disc / ring',b:disc,f:[['d','Outside width (diameter)',10,0,'D1'],['di','Hole width (0 = no hole)',0,0,'D2']],
-  e:[['eA','Outside edge',0,0,'A'],['eB','Hole edge (hole gets smaller)',0,0,'B']]}
+  e:[['eA','Outside edge',0,0,'A'],['eB','Hole edge (hole gets smaller)',0,0,'B']]},
+ sbar:{n:'Square tube / bar',b:sbarDraw,bar:1,roll:50,f:[['w','Section side (square)',4,0,'W'],['ang','End cut angle (0 = square end)',45,'i','\u03b8'],['L','Piece length',60,0,'L'],['tw','Wall (0 = solid bar)',0,0,'T'],['n','Number of pieces',1,'i','\u00d7']],
+  e:[['eA','Wrap: top trim edge',0,0,'A'],['eB','Wrap: bottom trim edge',0,0,'B'],['eD','Wrap: overlap edge',1,0,'D']]},
+ sgrille:{n:'Grille \u2014 frame & slats',b:sgrilleDraw,bar:1,roll:50,f:[['wg','Frame width',120,0,'W'],['hg','Frame height',80,0,'H'],['ts','Frame tube side',4,0,'T'],['tw','Frame tube wall',0.2,0,''],['ss','Slat side',2,0,'S'],['swt','Slat wall (0 = solid)',0.2,0,''],['gp','Wanted gap between slats',5,0,'G'],['go','Slats run',['Horizontal','Vertical'],0],['gj','Frame corners',['45\u00b0 miter','Butt weld'],0]],
+  e:[['eX','Extra trim at every piece end',0,0,'C']]}
 };
 function hd_(a,b,y,t){return '<path d="M'+a+' '+y+'H'+b+'M'+a+' '+(y-3)+'V'+(y+3)+'M'+b+' '+(y-3)+'V'+(y+3)+'"/><text x="'+(a+b)/2+'" y="'+(y-5)+'">'+t+'</text>'}
 function vd_(x,a,b,t){return '<path d="M'+x+' '+a+'V'+b+'M'+(x-3)+' '+a+'H'+(x+3)+'M'+(x-3)+' '+b+'H'+(x+3)+'"/><text x="'+(x+9)+'" y="'+((a+b)/2+3)+'">'+t+'</text>'}
@@ -699,6 +853,7 @@ function buildForm(){
   $('fs').innerHTML=s.f.map(function(f){return fld(f,0)}).join('');
   $('es').innerHTML=s.e.map(function(f){return fld(f,1)}).join('');
   $('shapefig').innerHTML=s.z;
+  if(s.bar){$('sk').value='roll';$('rot').value='1';$('sw').value=s.roll;}
   document.querySelectorAll('#fs input,#fs select,#es input').forEach(function(e){e.oninput=render});
   render();
 }
@@ -785,8 +940,8 @@ async function save(name,data){
     setTimeout(function(){URL.revokeObjectURL(url)},4000);msg('');
   }catch(e){msg('Could not save: '+(e&&e.message||e))}
 }
-var IC={cone:'<ellipse cx="28" cy="14" rx="9" ry="3"/><path d="M19 14L10 44M37 14L46 44M10 44A18 6 0 0 0 46 44"/>',cyl:'<ellipse cx="28" cy="12" rx="16" ry="5"/><path d="M12 12V44M44 12V44M12 44A16 5 0 0 0 44 44"/>',box:'<path d="M10 19L28 10L46 19L28 28ZM10 19V39L28 48V28M46 19V39L28 48"/>',frus:'<path d="M28 12L37 16L28 20L19 16ZM28 34L48 43L28 52L8 43ZM19 16L8 43M37 16L48 43M28 20V52"/>',disc:'<circle cx="28" cy="28" r="21"/><circle cx="28" cy="28" r="8"/>'};
-var SN={cone:'Cone / frustum',cyl:'Cylinder / pipe',box:'Box / tray',frus:'Pyramid / prism',disc:'Disc / ring'};
+var IC={cone:'<ellipse cx="28" cy="14" rx="9" ry="3"/><path d="M19 14L10 44M37 14L46 44M10 44A18 6 0 0 0 46 44"/>',cyl:'<ellipse cx="28" cy="12" rx="16" ry="5"/><path d="M12 12V44M44 12V44M12 44A16 5 0 0 0 44 44"/>',box:'<path d="M10 19L28 10L46 19L28 28ZM10 19V39L28 48V28M46 19V39L28 48"/>',frus:'<path d="M28 12L37 16L28 20L19 16ZM28 34L48 43L28 52L8 43ZM19 16L8 43M37 16L48 43M28 20V52"/>',disc:'<circle cx="28" cy="28" r="21"/><circle cx="28" cy="28" r="8"/>',sbar:'<rect x="8" y="25" width="36" height="6"/><path d="M44 25L36 31M44 25V31"/><rect x="8" y="38" width="36" height="6"/><path d="M14 38L8 44"/>',sgrille:'<rect x="10" y="10" width="36" height="36"/><path d="M10 22H46M10 34H46"/><path d="M38 10L46 18"/>'};
+var SN={cone:'Cone / frustum',cyl:'Cylinder / pipe',box:'Box / tray',frus:'Pyramid / prism',disc:'Disc / ring',sbar:'Square tube / bar',sgrille:'Grille — frame & slats'};
 $('tiles').innerHTML='<input type="hidden" id="shape" value="cone"><div class="tiles">'+Object.keys(SH).map(function(k){return '<button class="tile" data-k="'+k+'"><svg viewBox="0 0 56 56" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round">'+IC[k]+'</svg><span>'+SN[k]+'</span></button>'}).join('')+'</div>';
 function pick(k){$('shape').value=k;document.querySelectorAll('.tile').forEach(function(b){b.classList.toggle('on',b.dataset.k===k)});buildForm()}
 document.querySelectorAll('.tile').forEach(function(b){b.onclick=function(){pick(b.dataset.k)}});
@@ -938,18 +1093,18 @@ function mat(){
   var R=$('mres'),V=$('mviz');
   if(!GW){R.innerHTML='';V.innerHTML='';return}
   if(!PARTS.length)PARTS=[{n:SN[$('shape').value],i0:0,i1:P.length}];
-  PARTS.forEach(function(q){q.L=P.slice(q.i0,q.i1).filter(isGeo);var b=bbox(false,q.L);q.x=b[0];q.y=b[1];q.w=b[2]-b[0];q.h=b[3]-b[1];q.s=null});
+  PARTS.forEach(function(q){q.L=P.slice(q.i0,q.i1).filter(isGeo);var b=bbox(false,q.L);q.x=b[0];q.y=b[1];q.w=b[2]-b[0];q.h=b[3]-b[1];q.ar=(typeof q.ar==='number')?q.ar:q.w*q.h;q.s=null});
   var un=$('unit').value,k=$('sk').value,roll=k==='roll',cu=roll||k==='custom',SW,SH;
   $('sw').parentNode.style.display=cu?'':'none';$('sl').parentNode.style.display=k==='custom'?'':'none';
   if(cu){SW=(parseFloat($('sw').value)||0)*U;SH=roll?0:(parseFloat($('sl').value)||0)*U}else{var a=k.split('x');SW=+a[0];SH=+a[1]}
   if(SW<=0||(!roll&&SH<=0)){R.textContent='Enter the sheet size.';V.innerHTML='';return}
   var q=Math.max(1,Math.round(parseFloat($('qty').value)||1)),g=Math.max(0,parseFloat($('gap').value)||0)*U,e=Math.max(0,parseFloat($('edge').value)||0)*U;
-  var items=[],set=0;
-  PARTS.forEach(function(p,i){set+=p.w*p.h;for(var c=0;c<q;c++)items.push({w:p.w,h:p.h,pi:i})});
+  var items=[],set=0,barVol1=0,barshape=(window.SH&&window.SH[$('shape').value])?window.SH[$('shape').value].bar:0;
+  PARTS.forEach(function(p,i){var ar=(p.ar!==undefined)?p.ar:p.w*p.h;set+=ar*(p.q||1);barVol1+=(p.vol||0);for(var c=0;c<q*(p.q||1);c++)items.push({w:p.w,h:p.h,pi:i})});
   var sheets=pack(items,SW,SH,g,e,$('rot').value==='1'),bad=items.filter(function(i){return i.fail})[0];
   var A=function(x){return String(Number((x/(U*U)).toFixed(U>=25?2:1)))+' '+un+'\u00b2'+(x>=1e5?' ('+(x/1e6).toFixed(3)+' m\u00b2)':'')};
   var D=function(x){return fmt(x)},den=parseFloat($('den').value)||0,t=tt();
-  var kg=function(x){return den&&t>0?' \u00b7 '+(x*t*den/1e6).toFixed(1)+' kg':''};
+  var kg=function(x){if(barshape)return den?' · '+((barVol1*(x===set?1:q))*den/1e6).toFixed(1)+' kg':'';return den&&t>0?' · '+(x*t*den/1e6).toFixed(1)+' kg':''};
   if(bad){var pp=PARTS[bad.pi];R.innerHTML='<div style="color:var(--acc)"><b>Does not fit:</b> '+esc(pp.n)+' is '+D(pp.w)+' \u00d7 '+D(pp.h)+' '+un+', bigger than the sheet or roll after margins. Use a bigger stock size.</div>';V.innerHTML='';return}
   var n=sheets.length,len=0;
   if(roll){sheets[0].pl.forEach(function(p){len=Math.max(len,p.y+p.h)});len+=e}
@@ -960,6 +1115,10 @@ function mat(){
   h+='<div class="big"><b>Buy: '+(roll?D(len)+' '+un+' length of '+D(SW)+' '+un+' wide roll':n+' sheet'+(n>1?'s':'')+' of '+D(SW)+' \u00d7 '+D(SH)+' '+un)+'</b> \u00b7 '+Math.round(set*q/buy*100)+'% used</div>';
   h+='<div>Total bought: '+A(buy)+kg(buy)+' \u00b7 waste '+A(buy-set*q)+(pr?' \u00b7 cost <b>'+(Math.round(cost*100)/100)+'</b>':'')+'</div>';
   R.innerHTML=h;
+  if(barshape){var byS={};PARTS.forEach(function(p){var k2=p.sec;if(!k2)return;
+    byS[k2]=byS[k2]||{l:0};byS[k2].l+=(Math.max(p.w,p.h)+g)*(p.q||1)});
+    R.innerHTML+='<div style="font-size:15px;margin-top:6px"><b>Bars to buy:</b> '+
+      Object.keys(byS).map(function(k2){return '<b>'+Math.ceil((byS[k2].l-1e-9)/6000)+' ×</b> 6 m bar '+k2+' <span style="opacity:.65">('+fmt(byS[k2].l)+' mm cut)</span>'}).join(' · ')+'</div>';}
   var s0=SW*.01,v='';
   sheets.slice(0,12).forEach(function(sh,si){
     var Hs=roll?len:SH,ua=0,body='';
@@ -993,521 +1152,7 @@ $('zi').onclick=function(){zoom(1.5)};$('zo').onclick=function(){zoom(1/1.5)};$(
 function segSync(){document.querySelectorAll('#useg button').forEach(function(b){b.classList.toggle('on',b.dataset.u===$('unit').value)})}
 document.querySelectorAll('#useg button').forEach(function(b){b.onclick=function(){$('unit').value=b.dataset.u;$('unit').onchange();segSync()}});segSync();
 pick('cone');
-/* ============ STOCK: square tube & bar (mode 'k') ============ */
-var MODE='s',SB=null;
-var ANGD=[0,15,22.5,30,45,60,75];
-var RHO=function(){return (+$('den').value||0)};
-function massKg(vmm3,den){return vmm3*den/1e6}
-
-IC.sbar='<rect x="14" y="14" width="28" height="28"/>';
-IC.stube='<rect x="10" y="10" width="36" height="36"/><rect x="18" y="18" width="20" height="20"/>';
-IC.frame='<rect x="7" y="16" width="42" height="24" stroke-width="2.4"/><path d="M18 22v12M30 22v12" stroke-dasharray="3 2"/>';
-
-SN.sbar='Square bar';SN.stube='Square tube';SN.frame='Frame & slats';
-
-function tubeRect(x,y,s,t){
-  poly([[x,y],[x+s,y],[x+s,y+s],[x,y+s]]);
-  if(2*t<s)poly([[x+t,y+t],[x+s-t,y+t],[x+s-t,y+s-t],[x+t,y+s-t]]);
-}
-function solidRect(x,y,w,h){poly([[x,y],[x+w,y],[x+w,y+h],[x,y+h]])}
-
-/* ---------- sbar: solid square bar ---------- */
-function sbarB(){
-  SB=null;
-  var L=v('L'),w=v('w'),an=ANGD[+$('f_a').value||0],q=Math.max(1,Math.round(+$('f_q').value)||1);
-  if(w<=0||L<=0)return;
-  solidRect(0,0,w,L);
-  dim(0,0,w,0,-40,fmt(w));
-  dim(0,0,0,L,-40,fmt(L));
-  if(an>0.01){
-    var y0=L*0.72,dy=w*Math.tan(an*Math.PI/180);
-    ln(0,y0,w,y0+dy);
-    note(w*0.5,y0+dy*0.62,fmt(an)+'\u00b0');
-    var dx=w/Math.tan(an*Math.PI/180),fl=w/Math.sin(an*Math.PI/180),F=w+90;
-    poly([[F,0],[F+w,0],[F+w+dx,fl],[F+dx,fl]]);
-    dim(F,0,F+dx,fl,w*0.85,fmt(fl));
-    note(F+w/2+dx/2,-54,'cut face \u2014 '+fmt(fl)+' at '+fmt(an)+'\u00b0');
-  }
-  var den=RHO(),m=massKg(w*w*L*q,den);
-  SB={sum:'Bar '+fmt(w)+'\u00d7'+fmt(w)+' solid \u00b7 '+q+'\u00d7 \u00b7 each '+fmt(L)+(an>0.01?' \u00b7 ends cut '+fmt(an)+'\u00b0':'')+(den?' \u00b7 total '+m.toFixed(2)+' kg':''),
-    bom:[{n:'Bar',q:q,len:L,sec:fmt(w)+'\u00d7'+fmt(w)+' solid',
-      note:an>0.01?'miter '+fmt(an)+'\u00b0 mark each end':''}],tot:L*q};
-}
-
-/* ---------- stube: square tube ---------- */
-function stubeB(){
-  SB=null;
-  var L=v('L'),w=v('w'),t=v('t'),an=ANGD[+$('f_a').value||0],q=Math.max(1,Math.round(+$('f_q').value)||1);
-  if(w<=0||L<=0||t<0||2*t>=w)return;
-  solidRect(0,0,w,L);
-  if(2*t<w){ln(0,t,w,t);ln(0,L-t,w,L-t)}
-  dim(0,0,w,0,-40,fmt(w));
-  dim(0,0,0,L,-40,fmt(L));
-  if(t>0)dim(w,0,w,t,26,fmt(t));
-  var F=w+120;
-  tubeRect(F,0,w,t);
-  dim(F,0,F+w,0,-40,fmt(w));
-  if(t>0)dim(F+w,F,F+w,F+t,26,fmt(t));
-  note(F+w/2,-64,'section \u2014 wall '+fmt(t));
-  if(an>0.01){
-    var y0=L*0.7,dy=w*Math.tan(an*Math.PI/180);
-    ln(0,y0,w,y0+dy);
-    note(w*0.5,y0+dy*0.62,fmt(an)+'\u00b0');
-    var dx=w/Math.tan(an*Math.PI/180),fl=w/Math.sin(an*Math.PI/180),G=F+w+80;
-    poly([[G,0],[G+w,0],[G+w+dx,fl],[G+dx,fl]]);
-    dim(G,0,G+dx,fl,w*0.85,fmt(fl));
-    note(G+w/2+dx/2,-54,'cut face \u2014 '+fmt(fl)+' at '+fmt(an)+'\u00b0');
-  }
-  var den=RHO(),m=massKg((w*w-(w-2*t)*(w-2*t))*L*q,den);
-  SB={sum:'Tube '+fmt(w)+'\u00d7'+fmt(w)+'\u00d7'+fmt(t)+' \u00b7 '+q+'\u00d7 \u00b7 each '+fmt(L)+(an>0.01?' \u00b7 ends cut '+fmt(an)+'\u00b0':'')+(den?' \u00b7 total '+m.toFixed(2)+' kg':''),
-    bom:[{n:'Tube',q:q,len:L,sec:fmt(w)+'\u00d7'+fmt(w)+'\u00d7'+fmt(t),
-      note:an>0.01?'miter '+fmt(an)+'\u00b0 mark each end':'square ends'}],tot:L*q};
-}
-
-/* ---------- frame & slats: solver + bill ---------- */
-function frameSolve(){
-  var W0=v('W'),H0=v('H'),s=v('s'),sw=v('sw'),t=v('t'),st=v('lt');
-  var slatTube=(+$('f_sm').value||0)===0;
-  var dir=+$('f_d').value||0;
-  var mit=(+$('f_j').value||0)===0;
-  var gT=v('g');
-  var horiz=(dir===0);
-  var span=(horiz?W0:H0)-2*s, other=(horiz?H0:W0)-2*s;
-  var N=0,gap=0;
-  if(sw>0&&other-sw>0){
-    var c=(other-gT)/(sw+gT);
-    var n0=Math.max(0,Math.floor(c+1e-9)),n1=n0+1;
-    var g0=other>0?(other-n0*sw)/(n0+1):0;
-    var g1=(other-n1*sw)/(n1+1);
-    if(g1<0)N=n0,gap=g0;
-    else if(Math.abs(g0-gT)<=Math.abs(g1-gT))N=n0,gap=g0;
-    else N=n1,gap=g1;
-  }
-  return {W:W0,H:H0,s:s,sw:sw,t:t,st:st,slatTube:slatTube,horiz:horiz,mit:mit,span:span,other:other,N:N,gap:gap};
-}
-function secOf(m){return m.slatTube?fmt(m.s)+'\u00d7'+fmt(m.s)+'\u00d7'+fmt(m.t):fmt(m.s)+'\u00d7'+fmt(m.s)+' solid'}
-function secOfSlat(m){return m.slatTube?fmt(m.sw)+'\u00d7'+fmt(m.sw)+'\u00d7'+fmt(m.st):fmt(m.sw)+'\u00d7'+fmt(m.sw)+' solid'}
-function areaOf(m,slat){
-  if(slat)return m.slatTube?(m.sw*m.sw-(2*m.st<m.sw?(m.sw-2*m.st)*(m.sw-2*m.st):0)):m.sw*m.sw;
-  return (m.s*m.s-(2*m.t<m.s?(m.s-2*m.t)*(m.s-2*m.t):0));
-}
-function frameBill(m){
-  var pieces=[],den=RHO(),tot=0,mm3=0;
-  if(m.mit){
-    pieces.push({n:'Horizontal member',q:2,len:m.W,sec:secOf(m),note:'45\u00b0 both ends'});
-    pieces.push({n:'Vertical member',q:2,len:m.H,sec:secOf(m),note:'45\u00b0 both ends'});
-  }else{
-    pieces.push({n:'Vertical member',q:2,len:m.H,sec:secOf(m),note:'square cuts, runs full height'});
-    pieces.push({n:'Horizontal member',q:2,len:m.W-2*m.s,sec:secOf(m),note:'square cuts, fits between'});
-  }
-  if(m.N>0)pieces.push({n:'Slat',q:m.N,len:m.span,sec:secOfSlat(m),
-    note:(m.horiz?'run horizontal':'run vertical')+', edges marked 1\u2013'+m.N});
-  pieces.forEach(function(p){tot+=p.q*p.len});
-  if(m.mit)mm3+=2*m.W*areaOf(m,false);else mm3+=2*(m.W-2*m.s)*areaOf(m,false);
-  mm3+=2*m.H*areaOf(m,false);
-  mm3+=m.N*m.span*areaOf(m,true);
-  var mass=massKg(mm3,den);
-  var pitch=m.sw+m.gap;
-  var head=(m.N>0?String(m.N)+' slats':'no slats fit')+(m.N>0?' \u00b7 uniform clear gap '+fmt(m.gap)+' \u00b7 pitch '+fmt(pitch):'')+
-    ' \u00b7 frame '+fmt(m.W)+' \u00d7 '+fmt(m.H)+' '+fmt(m.s)+' section'+
-    (m.horiz?' \u00b7 slats horizontal':' \u00b7 slats vertical')+(den?' \u00b7 '+mass.toFixed(2)+' kg':'');
-  var pos=[];
-  for(var i=0;i<m.N;i++)pos.push({off:m.gap+i*pitch,w:m.sw});
-  return {sum:head,bom:pieces,pos:pos,gap:m.gap,pitch:pitch,span:m.span,mass:mass,tot:tot,mit:m.mit};
-}
-function frameB(){
-  var m=frameSolve();
-  if(m.span<=0||m.sw<=0){msg('Frame smaller than the tube section — enter bigger sizes.');return}
-  if(m.horiz)drawHFrame(m);else{drawHFrame(trans(m));mirrorP()}
-  SB=frameBill(m);
-}
-function trans(m){
-  return {W:m.H,H:m.W,s:m.s,sw:m.sw,t:m.t,st:m.st,slatTube:m.slatTube,horiz:true,mit:m.mit,span:m.span,other:m.other,N:m.N,gap:m.gap};
-}
-function mirrorP(){
-  P.forEach(function(p){
-    if(p.t==='l'||p.t==='d'){var a=p.x1,b=p.y1;p.x1=p.y1;p.y1=a;var c=p.x2,d=p.y2;p.x2=p.y2;p.y2=c}
-    else if(p.t==='a'||p.t==='c'){var a=p.cx,b=p.cy;p.cx=p.cy;p.cy=a;if(p.t==='a'){var a0=p.a0,a1=p.a1;p.a0=90-a1;p.a1=90-a0}}
-    else{var a=p.x,b=p.y;p.x=p.y;p.y=a}
-  });
-}
-
-/* ---------- frame drawing (horizontal in internal space) ---------- */
-function drawHFrame(m){
-  var W=m.W,H=m.H,s=m.s,t=m.t,sw=m.sw,st=m.st,gap=m.gap,step=sw+gap,y0=s+gap;
-  TCAP=Math.max(2.5,Math.min(Math.max(W,H)*0.02, gap*0.5, sw*1.5, s*1.2));
-  solidRect(0,0,W,H);
-  poly([[s,s],[W-s,s],[W-s,H-s],[s,H-s]]);
-  for(var i=0;i<m.N;i++){
-    var Yb=y0+i*step;
-    if(m.slatTube&&2*st<sw)poly([[s+st,Yb+st],[W-s-st,Yb+st],[W-s-st,Yb+sw-st],[s+st,Yb+sw-st]]);
-    poly([[s,Yb],[W-s,Yb],[W-s,Yb+sw],[s,Yb+sw]]);
-    var Yc=Yb+sw/2;
-    ln(-16,Yc,W+16,Yc,'NET');
-    bd(W+30,Yc,String(i+1));
-  }
-  dim(0,0,0,s,-46,fmt(s));
-  var acc=s;
-  for(var k=0;k<m.N;k++){
-    var Yb2=y0+k*step;
-    dim(0,acc,0,Yb2,-46,fmt(gap));acc=Yb2;
-    dim(0,acc,0,Yb2+sw,-46,fmt(sw));acc=Yb2+sw;
-  }
-  if(m.N>0)dim(0,acc,0,H,-46,fmt(gap));else dim(0,acc,0,H,-46,fmt(H-2*s));
-  dim(0,H,W,H,58,fmt(W));
-  dim(W,0,W,H,86,fmt(H));
-  note(W*0.5,H+118,fmt(m.N)+' slats \u00b7 uniform clear gap '+fmt(gap)+' \u00b7 pitch '+fmt(step));
-  var SX=W+120;
-  tubeRect(SX,0,s,m.t);
-  dim(SX,0,SX+s,0,-30,fmt(s));
-  if(t>0)dim(SX+s,SX,SX+s,SX+t,26,fmt(t));
-  note(SX+s/2,-54,'section');
-  var SY=s+80;
-  if(m.slatTube){
-    tubeRect(SX,SY,sw,st);
-    dim(SX,SY,SX+sw,SY,-30,fmt(sw));
-    if(st>0)dim(SX+sw,SY,SX+sw,SY+st,26,fmt(st));
-    note(SX+sw/2,SY+sw+40,'slat section');
-  }else{
-    solidRect(SX,SY,sw,sw);
-    dim(SX,SY,SX+sw,SY,-30,fmt(sw));
-    note(SX+sw/2,SY+sw+40,'slat section');
-  }
-  var K=Math.min(2.2,520/(6*s));
-  frameCorner(m,K,0,H+200);
-}
-function frameCorner(m,K,cx0,cy0){
-  var s=m.s,tl=6*s;
-  var X=function(u){return cx0+u*K},Y=function(u){return cy0+u*K};
-  if(m.mit){
-    poly([[X(0),Y(0)],[X(tl),Y(0)],[X(tl),Y(s)],[X(s),Y(s)]]);
-    poly([[X(0),Y(0)],[X(s),Y(s)],[X(s),Y(tl)],[X(0),Y(tl)]]);
-    ln(X(0),Y(0),X(s),Y(s),'NET');
-    arc(X(0),Y(0),s*1.25,6,39,'NET');
-    dim(X(0),Y(0),X(0),Y(s),-16,fmt(s));
-    note(X(tl)*1.02,Y(s*0.5),'45\u00b0 miter cut on both members \u2014 weld seam runs corner to inner');
-  }else{
-    poly([[X(0),Y(0)],[X(s),Y(0)],[X(s),Y(tl)],[X(0),Y(tl)]]);
-    poly([[X(s+1),Y(0)],[X(tl),Y(0)],[X(tl),Y(s)],[X(s+1),Y(s)]]);
-    ln(X(s),Y(0),X(s),Y(s),'NET');
-    dim(X(0),Y(0),X(0),Y(s),-16,fmt(s));
-    note(X(tl)*1.02,Y(s*0.5),'butt \u2014 rails cut square, welded to the stile face');
-  }
-}
-
-/* ---------- shape registry + figs ---------- */
-SH.sbar={m:1,n:'Square bar',b:sbarB,
-  f:[['L','Length of bar',600],['w','Side of the square',20],
-     ['a','End cut angle',['0 (square cut)','15\u00b0','22.5\u00b0','30\u00b0','45\u00b0','60\u00b0','75\u00b0'],4],
-     ['q','How many pieces',1,'i']],
-  e:[],z:fig('<rect x="10" y="10" width="100" height="60"/>'+hd_(10,110,6,'L')+vd_(126,10,70,'W'))};
-
-SH.stube={m:1,n:'Square tube',b:stubeB,
-  f:[['L','Length of tube',600],['w','Width of the square side',40],
-     ['t','Wall thickness',3],
-     ['a','End cut angle',['0 (square cut)','15\u00b0','22.5\u00b0','30\u00b0','45\u00b0','60\u00b0','75\u00b0'],4],
-     ['q','How many pieces',1,'i']],
-  e:[],z:fig('<rect x="46" y="12" width="58" height="76"/><rect x="57" y="23" width="36" height="54"/>'+hd_(46,104,6,'L')+vd_(118,12,88,'W'))};
-
-SH.frame={m:1,n:'Frame & slats',b:frameB,
-  f:[['W','Frame outer width (X)',1200],
-     ['H','Frame outer height (Y)',800],
-     ['s','Frame tube size (square section)',40],
-     ['t','Frame tube wall thickness',3],
-     ['sm','Slat material',['Square tube (same thickness as frame)','Flat bar / solid']],
-     ['sw','Slat size (width of slat material)',20],
-     ['lt','Slat wall (if square tube slat)',2],
-     ['g','Gap wanted (clear space between slats)',50],
-     ['d','Slats run',['Horizontal slats','Vertical slats']],
-     ['j','Corner joints',['45\u00b0 miter (picture frame)','Butt weld (square cuts)']]],
-  e:[],z:fig('<rect x="22" y="30" width="106" height="64"/><rect x="34" y="42" width="82" height="40"/>'+
-    '<path d="M34 52h82M34 62h82M34 72h82" stroke-dasharray="4 3"/>'+hd_(22,128,22,'W')+vd_(138,30,94,'H'))};
-
-/* ---------- mode switch ---------- */
-var STEPS=null,printEls=[];
-function buildModeBar(){
-  var h=document.querySelector('h1');
-  var mb=document.createElement('div');mb.className='seg';mb.id='modebar';
-  mb.innerHTML='<button data-m="s" class="on">Sheet metal development</button><button data-m="k">Square tube & bar</button>';
-  h.insertAdjacentElement('afterend',mb);
-  document.querySelectorAll('#modebar button').forEach(function(b){
-    b.onclick=function(){setMode(b.dataset.m)}});
-  STEPS=document.querySelectorAll('details.step');
-  /* hide sheet-only full-size print block in stock mode */
-  var inn=STEPS[4].querySelector('.in');var started=false;
-  Array.prototype.forEach.call(inn.children,function(el){
-    if(/Print it full size/.test(el.textContent))started=true;
-    if(started)printEls.push(el);});
-  /* blueprint row */
-  var prow=document.createElement('div');prow.id='bprow';prow.className='row';prow.style.marginTop='8px';
-  prow.innerHTML='<div class="grid"><label>Blueprint paper<select id="b-paper"><option>A4</option><option>A3</option><option selected value="auto">Auto (smallest clear fit)</option></select></label>'+
-    '<label>Blueprint direction<select id="b-ori"><option value="auto" selected>Auto</option><option value="p">Portrait</option><option value="l">Landscape</option></select></label></div>'+
-    '<button class="btn" id="b-bp">Save blueprint PDF (everything dimensioned)</button>';
-  STEPS[4].querySelector('.in').appendChild(prow);
-  $('b-bp').onclick=blueprintPdf;
-  /* stock buy controls */
-  var srow=document.createElement('div');srow.id='skctl';srow.className='grid';
-  srow.innerHTML='<label>Buy as bars of length<select id="slk"><option value="6000">6 m</option><option value="3000">3 m</option><option value="2500">2500 mm</option><option value="2000">2 m</option><option value="1000">1 m</option><option value="c">Custom length</option></select></label>'+
-    '<label style="display:none">Custom bar length<input class="uv" id="slk2" type="number" step="any" inputmode="decimal" value="6000"></label>';
-  byRow=$('price').parentNode;
-  $('price').parentNode.insertAdjacentElement('afterend',srow);
-}
-var byRow=null;
-function setMode(m){
-  if(m===MODE)return;
-  MODE=m;
-  document.querySelectorAll('#modebar button').forEach(function(b){b.classList.toggle('on',b.dataset.m===m)});
-  document.querySelector('h1').setAttribute('data-sub',m);
-  var small=document.querySelector('h1 small');
-  if(small)small.textContent=m==='k'?'square tube & bar \u2014 frames, joints, cut lists':'flat patterns for sheet metal';
-  var ks=Object.keys(SH).filter(function(k){return m==='k'?SH[k].m:!SH[k].m});
-  $('tiles').innerHTML='<input type="hidden" id="shape" value="'+(m==='k'?'frame':'cone')+'"><div class="tiles">'+
-    ks.map(function(k){return '<button class="tile"><svg viewBox="0 0 56 56" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round">'+IC[k]+'</svg><span>'+SN[k]+'</span></button>'}).join('')+'</div>';
-  document.querySelectorAll('#tiles .tile').forEach(function(b,i){
-    b.onclick=function(){pick(ks[i])}});
-  pick(m==='k'?'frame':'cone');
-  STEPS[2].style.display=m==='k'?'none':'';
-  ['sk','sw','sl','cut','gap','edge','rot'].forEach(function(id){
-    var e=$(id);if(e)e.parentNode.style.display=(m==='k')?'none':''});
-  $('h-gap').parentNode.style.display=m==='k'?'none':'';
-  $('h-edge').parentNode.style.display=m==='k'?'none':'';
-  $('skctl').style.display=m==='k'?'':'none';
-  $('bprow').style.display=m==='k'?'':'none';
-  printEls.forEach(function(el){el.style.display=m==='k'?'none':''});
-  Z=1;$('sv').style.width='100%';
-}
-var _render=render;
-render=function(){
-  _render();
-  if(MODE==='k'&&SB)$('out').innerHTML='<b>'+SB.sum+'</b>';
-};
-var _mat=mat;
-mat=function(){
-  if(MODE==='k'){matStock();return}
-  _mat();
-};
-['slk','slk2'].forEach(function(i){document.addEventListener('input',function(e){if(e.target&&e.target.id===i)matStock()})});
-
-/* ---------- stock buy: first-fit-decreasing on bars ---------- */
-function matStock(){
-  var R=$('mres'),V=$('mviz');
-  if(!SB||SH[$('shape').value].m!==1){R.innerHTML='';V.innerHTML='';return}
-  var pieces=[];
-  SB.bom.forEach(function(r){for(var i=0;i<r.q;i++)pieces.push({n:r.n,len:r.len})});
-  if(!pieces.length){R.textContent='Nothing to buy — adjust sizes.';V.innerHTML='';return}
-  var stL;
-  if($('slk').value==='c')stL=Math.max(50,(+$('slk2').value||6000))*U;else stL=(+$('slk').value||6000);
-  var kerf=Math.max(0,(+$('gap').value||3))*U;
-  pieces.sort(function(a,b){return b.len-a.len});
-  var bars=[];
-  pieces.forEach(function(p){
-    var done=false;
-    for(var i=0;i<bars.length&&!done;i++){
-      var need=p.len+(bars[i].pieces.length?kerf:0);
-      if(p.len<=bars[i].rem-(bars[i].pieces.length?kerf:0)){
-        bars[i].rem-=need;bars[i].pieces.push(p);p.off=bars[i].cut;bars[i].cut+=need;done=true}}
-    if(!done){
-      if(p.len>stL){p.fail=true;return}
-      bars.push({rem:stL,pieces:[{len:p.len,off:0}],cut:p.len});p.off=0}
-  });
-  var bad=pieces.filter(function(p){return p.fail});
-  var un=$('unit').value;
-  function D(x){return fmt(x)}
-  var h='';
-  if(bad.length){h+='<div style="color:var(--acc)"><b>Too long:</b> '+bad[0].n+' is '+D(bad[0].len)+' '+un+' — longer than the bar option. Change "buy as bars of length".</div>'}
-  else{
-    var tot=0;pieces.forEach(function(p){tot+=p.len});
-    var waste=0;bars.forEach(function(b){waste+=b.rem});
-    var den=RHO(),mass=massKg(tot,den);
-    var pr=+$('price').value||0;
-    h+='<div><b>'+pieces.length+' pieces</b> \u00b7 '+D(tot)+' '+un+' total cut length'+(den&&!sbSkipMass()?' \u00b7 '+(SB.mass?SB.mass.toFixed(2):mass.toFixed(2))+' kg':'')+'</div>';
-    h+='<div>Bars come in '+D(stL)+' '+un+' lengths \u00b7 kerf '+D(kerf)+' between cuts</div>';
-    h+='<div class="big"><b>Buy: '+bars.length+' bar'+(bars.length>1?'s':'')+' of '+D(stL)+' '+un+'</b>'+(pr?' \u00b7 cost <b>'+(Math.round(pr*bars.length*100)/100)+'</b>':'')+'</div>';
-    h+='<div>Usable '+D(tot)+' \u00b7 offcuts '+D(waste)+' ('+Math.round(waste/(bars.length*stL)*100)+'% of bought)</div>';
-  }
-  R.innerHTML=h;
-  var mx=Math.max.apply(null,[stL].concat(pieces.map(function(p){return p.len})))*0.01;
-  var v='';
-  bars.forEach(function(b,bi){
-    var body='',x=0;
-    b.pieces.forEach(function(p,pi){
-      var w=p.len,c=p.off*1;
-      body+='<rect x="'+f4(c)+'" y="6" width="'+f4(p.len)+'" height="'+f4(stL*0.16)+'" fill="var(--acc)" fill-opacity=".12" stroke="var(--mut)" stroke-width="0.8" vector-effect="non-scaling-stroke"/>';
-      body+='<text x="'+f4(c+p.len/2)+'" y="'+f4(stL*0.16+16)+'" font-size="'+f4(stL*0.035)+'" text-anchor="middle" fill="var(--mut)">'+esc(p.n)+' '+D(p.len)+'</text>';
-    });
-    var remx=b.cut;
-    if(b.rem>0)body+='<rect x="'+f4(remx)+'" y="6" width="'+f4(b.rem)+'" height="'+f4(stL*0.16)+'" fill="none" stroke="var(--mut)" stroke-width="0.8" stroke-dasharray="3 2" vector-effect="non-scaling-stroke"/>'+
-      '<text x="'+f4(remx+b.rem/2)+'" y="'+f4(stL*0.16+16)+'" font-size="'+f4(stL*0.035)+'" text-anchor="middle" fill="var(--mut)">offcut '+D(b.rem)+'</text>';
-    v+='<div class="shn">Bar '+(bi+1)+' of '+bars.length+'</div><svg xmlns="http://www.w3.org/2000/svg" viewBox="'+f4(-mx)+' '+f4(-40)+' '+f4(stL+2*mx)+' '+f4(stL*0.16+90)+'"><rect x="0" y="0" width="'+f4(stL)+'" height="'+f4(stL*0.16)+'" fill="none" stroke="var(--mut)" stroke-width="1.5" vector-effect="non-scaling-stroke"/>'+body+'</svg>';
-  });
-  V.innerHTML=v;
-}
-function sbSkipMass(){return !(+$('den').value)}
-
-function bpDim(doc,X,Y,p,fs){
-  var dx=p.x2-p.x1,dy=p.y2-p.y1,L=Math.hypot(dx,dy);
-  if(L<1e-9)return;
-  var ux=dx/L,uy=dy/L,nx=-uy,ny=ux,o=p.off,sg=o<0?-1:1;
-  var e=o+fs*.5*sg,ar=fs*.9;
-  var ax=X(p.x1)+nx*o,ay=Y(p.y1)+ny*o;
-  var bx=X(p.x2)+nx*o,by=Y(p.y2)+ny*o;
-  doc.setDrawColor(60);doc.setLineWidth(.15);
-  doc.line(X(p.x1),Y(p.y1),X(p.x1)+nx*e,Y(p.y1)+ny*e);
-  doc.line(X(p.x2),Y(p.y2),X(p.x2)+nx*e,Y(p.y2)+ny*e);
-  doc.line(ax,ay,bx,by);
-  doc.setFillColor(60);
-  doc.triangle(ax,ay,ax+ux*ar+nx*ar*.3,ay+uy*ar+ny*ar*.3,ax+ux*ar-nx*ar*.3,ay+uy*ar-ny*ar*.3,'F');
-  doc.triangle(bx,by,bx-ux*ar+nx*ar*.3,by-uy*ar+ny*ar*.3,bx-ux*ar-nx*ar*.3,by-uy*ar-ny*ar*.3,'F');
-  var horiz=Math.abs(dy)<1e-6;
-  doc.setTextColor(30);doc.setFontSize(fs);
-  var mx=(ax+bx)/2,my=(ay+by)/2;
-  if(horiz)doc.text(p.s,mx,my+(sg>0?-fs*.35:fs*.95),{align:'center'});
-  else doc.text(p.s,mx+(sg>0?fs*.55:-fs*.5),my,{align:'center',angle:-90});
-}
-
-function bpBody(doc,X,Y,fs){
-  doc.setDrawColor(20);
-  P.forEach(function(p){
-    if(p.t==='l'||p.t==='c'||p.t==='a'){
-      var net=(p.l==='NET');
-      if(net){doc.setDrawColor(90);doc.setLineWidth(.2);doc.setLineDashPattern([fs*5,fs*3],0)}
-      else{doc.setDrawColor(20);doc.setLineWidth(.4);doc.setLineDashPattern([],0)}
-      if(p.t==='l')doc.line(X(p.x1),Y(p.y1),X(p.x2),Y(p.y2));
-      else if(p.t==='c')doc.circle(X(p.cx),Y(p.cy),p.r,'S');
-      else{
-        var sw=Math.abs(p.a1-p.a0)*Math.PI/180,n=Math.min(2000,Math.max(8,Math.ceil(sw*60)));
-        var px=X(p.cx+p.r*Math.cos(p.a0*Math.PI/180)),py=Y(p.cy+p.r*Math.sin(p.a0*Math.PI/180));
-        for(var i=1;i<=n;i++){
-          var ang=(p.a0+(p.a1-p.a0)*i/n)*Math.PI/180;
-          var qx=X(p.cx+p.r*Math.cos(ang)),qy=Y(p.cy+p.r*Math.sin(ang));
-          doc.line(px,py,qx,qy);px=qx;py=qy;
-        }
-      }
-    }
-    else if(p.t==='d')bpDim(doc,X,Y,p,fs);
-    else if(p.t==='n'){doc.setTextColor(90);doc.setFontSize(fs*.95);doc.text(p.s,X(p.x),Y(p.y),{align:'center'})}
-    else if(p.t==='b'){doc.setFillColor(255,120,20);doc.setDrawColor(255,120,20);doc.circle(X(p.x),Y(p.y),fs*.72,'F');doc.setTextColor(255);doc.setFontSize(fs*.8);doc.text(p.s,X(p.x),Y(p.y)+fs*.28,{align:'center'})}
-    else if(p.t==='t'){doc.setTextColor(110);doc.setFontSize(Math.max(7,Math.min(30,fs*1.4)));doc.text(p.s,X(p.x),Y(p.y))}
-  });
-  doc.setLineDashPattern([],0);
-}
-
-function bpTable(doc,x,y,w,rows){
-  var cw=[w*.08,w*.27,w*.16,w*.49],yy=y,rowH=7.2;
-  var totalH=7+rows.length*rowH;
-  doc.setDrawColor(120);doc.setLineWidth(.2);
-  doc.setFillColor(242);doc.rect(x,y-7,w,7,'F');
-  doc.setDrawColor(120);doc.rect(x,y-7,w,totalH);
-  doc.setFontSize(6.6);doc.setTextColor(70);
-  var xx=x;
-  for(var c=0;c<4;c++){
-    doc.setDrawColor(120);
-    doc.line(xx,y-7,xx,y-7+totalH);
-    doc.text(['QTY','PIECE','CUT (units)','SECTION / NOTE'][c],xx+1.5,y-2.6);
-    xx+=cw[c];
-  }
-  doc.setTextColor(20);doc.setFontSize(7.4);
-  rows.forEach(function(r,ri){
-    var vals=[String(r.q),r.n,String(Math.round(r.len*10)/10),(r.sec+(r.note?' \u2014 '+r.note:''))];
-    var xx2=x;
-    for(var c=0;c<4;c++){doc.text(vals[c],xx2+1.5,yy+4.4);xx2+=cw[c]}
-    if(ri<rows.length-1){doc.setDrawColor(200);doc.line(x,yy+rowH,x+w,yy+rowH)}
-    yy+=rowH;
-  });
-  return y-7+totalH;
-}
-
-function blueprintPdf(){
-  if(!window.jspdf){msg('PDF library missing.');return}
-  if(!GW){msg('Draw something first.');return}
-  var pick=$('b-paper').value,ori=$('b-ori').value,pw,ph;
-  if(pick==='auto'){pw=210;ph=297}
-  else{var ar=(pick==='A3')?[297,420]:[210,297];pw=ar[0];ph=ar[1]}
-  if(ori==='auto')ori=(VB[2]/Math.max(1,VB[3])>1.05)?'l':'p';
-  if(ori==='l'){var tp=pw;pw=ph;ph=tp}
-  var doc=new window.jspdf.jsPDF({unit:'mm',format:[pw,ph],orientation:(pw>ph?'l':'p')});
-  /* double border */
-  doc.setDrawColor(20);doc.setLineWidth(.6);doc.rect(8,8,pw-16,ph-16);
-  doc.setLineWidth(.15);doc.setDrawColor(140);doc.rect(10.5,10.5,pw-21,ph-21);
-  /* fit scale */
-  var bW=100,bR=pw-11-bW;
-  var areaX0=13,areaY0=15,areaX1=bR-8,areaY1=ph-11-42;
-  var areaW=areaX1-areaX0,areaH=areaY1-areaY0;
-  var fit=Math.min(areaW/GW,areaH/Math.max(1,GH));
-  var SC=[5,2,1,.5,.4,.25,.2,.1,.05,1/50,.02,.01];
-  var sc=SC[SC.length-1];
-  for(var i=0;i<SC.length;i++){if(SC[i]<=fit){sc=SC[i];break}}
-  window.__bpScale=(sc>=1?((Math.round(sc*100)/100)+' : 1'):(('1 : '+(Math.round(100/sc)/100))));
-  var Xf,Yf;
-  var dw=GW*sc,dh=GH*sc;
-  var X0=areaX0+(areaW-dw)/2,Y0=areaY0+(areaH-dh)/2;
-  Xf=function(x){return X0+x*sc};Yf=function(y){return Y0+(GH-y)*sc};
-  var fs=Math.max(4.2,Math.min(8.5,GH*.014*sc*20+3.5));
-  if(!SB){
-    SB={sum:'',bom:[{n:'Flat pattern',q:1,len:Math.round(GW*10)/10,sec:fmt(GH)+' tall \u2014 cut \u00d71',note:''}]};
-  }
-  doc.saveGraphicsState();
-  bpBody(doc,Xf,Yf,fs);
-  doc.restoreGraphicsState();
-  /* BOM */
-  if(SB.bom&&SB.bom.length){
-    bpTable(doc,bR,22,100,SB.bom.slice(0,16));
-    doc.setFontSize(10);doc.setTextColor(20);
-    doc.setFont(undefined,'bold');doc.text('CUT LIST',bR,17.5);doc.setFont(undefined,'normal');
-  }
-  /* title block bottom-right */
-  var tbh=36,tby=ph-11-tbh,tbx=bR;
-  var date=new Date().toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'});
-  var col2=38;
-  doc.setDrawColor(20);doc.setLineWidth(.25);doc.rect(tbx,tby,100,tbh);
-  doc.setDrawColor(120);doc.setLineWidth(.12);
-  doc.line(tbx,tby+12,tbx+100,tby+12);doc.line(tbx,tby+24,tbx+100,tby+24);
-  doc.setLineWidth(.12);doc.setDrawColor(120);doc.line(tbx+col2,tby+12,tbx+col2,tby+tbh);
-  doc.setFontSize(9);doc.setTextColor(20);doc.setFont(undefined,'bold');
-  doc.text('PATTERN MAKER',tbx+4,tby+5.2);doc.setFont(undefined,'normal');
-  doc.setFontSize(8.4);doc.setTextColor(20);
-  doc.text(SN[$('shape').value],tbx+4,tby+10);
-  doc.setFontSize(7.4);
-  doc.text('BLUEPRINT',tbx+col2+4,tby+10);
-  var lblY1=tby+16.4,lblY2=tby+28.4;
-  doc.setFontSize(6.2);doc.setTextColor(120);
-  doc.text('DATE',tbx+4,lblY1);doc.text('SCALE',tbx+col2+4,lblY1);
-  doc.text('UNITS',tbx+4,lblY2);doc.text('TOTAL CUT',tbx+col2+4,lblY2);
-  doc.setFontSize(8.2);doc.setTextColor(20);
-  doc.text(date,tbx+4,lblY1+3.4);
-  doc.text($('unit').value,tbx+4,lblY2+3.4);
-  doc.text(String(window.__bpScale),tbx+col2+4,lblY1+3.4);
-  var totTxt=(SB.tot?Math.round(SB.tot*10)/10:'0')+' '+$('unit').value;
-  doc.text(totTxt,tbx+col2+4,lblY2+3.4);
-  /* scale ruler bottom-left */
-  var rl=100/sc;
-  if(rl>pw*0.42)rl=50/sc;
-  if(rl>pw*0.42)rl=25/sc;
-  if(rl>pw*0.42)rl=10/sc;
-  var rx=14,rY=ph-9;
-  if(rx+rl>bR-4)rx=Math.max(14,bR-rl-8);
-  doc.setDrawColor(20);doc.setLineWidth(.3);
-  doc.line(rx,rY,rx+rl,rY);
-  doc.line(rx,rY-2,rx,rY+1);doc.line(rx+rl,rY-2,rx+rl,rY+1);
-  var rlMm=Math.round(rl*sc*10)/10;
-  doc.setFontSize(5.6);doc.setTextColor(40);
-  doc.text(String(rlMm)+' mm at scale 1 : '+String(Math.round(100/sc)/100).replace('.0','')+' \u2014 must measure',rx+1,rY-3.6);
-  /* material + job line */
-  var denTxt=$('den').value!=='0'?($('den').selectedOptions[0]?$('den').selectedOptions[0].textContent:''):''; 
-  var jt=(denTxt?'Material: '+denTxt+' \u00b7 ':'')+(SB&&SB.mit?'Joints: 45\u00b0 miter':'Joints: butt weld')+' \u00b7 dimensions in '+$('unit').value+' \u00b7 '+date;
-  doc.setFontSize(7);doc.setTextColor(60);doc.text(jt,13,14.5);
-  save($('shape').value+'-blueprint.pdf',doc.output('arraybuffer'));
-}
-
-if(!window.__stockInit){
-  window.__stockInit=true;
-  try{buildModeBar()}catch(e){console.error('mode bar',e)}
-  try{$('slk').addEventListener('change',function(){document.getElementById('slk2').parentNode.style.display=($('slk').value==='c')?'':'none';matStock()})}catch(e){}
-  try{document.querySelector('h1').insertAdjacentHTML('afterbegin','')}catch(e){}
-}
-var d3=STEPS[4].querySelector('.in');
-document.addEventListener('change',function(){if(MODE==='k')matStock()});
-
+try{var _q=new URLSearchParams(location.search).get('s');if(_q&&SH[_q])pick(_q)}catch(e){}
 </script>
 </body>
 </html>
