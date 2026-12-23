@@ -1343,7 +1343,7 @@ function ring(){
   setSteps(['Cut the bar to '+fmt(L)+' '+un+' with square ends'+(x!==0?' (includes '+fmt(x)+' '+un+' extra at the join).':'.')].concat(cs.S),
    [(full?'Outside diameter ':'Outside radius x2 ')+fmt(2*Ro)+' '+un+', inside '+fmt(2*Ri)+' '+un+'.','Measure across the ring in three directions: all should match.'].concat(cs.C));
   P.push({t:'g',x:0,y:Rc,k:full?'Ring bar':'Arc bar'});
-  if(full&&Ri>0&&fillOn()>0){var cl=[];for(var ci=0;ci<180;ci++){var ca=ci/180*Math.PI*2;cl.push([Ri*Math.cos(ca),Ri*Math.sin(ca)])}var fi=fillApply([cl],[0,0],w);if(fi){fi.key();BSTEP.splice(Math.max(0,BSTEP.length-1),0,fi.step);BCHK.push(fi.check)}}
+  if(full&&Ri>0&&fillOn()>0){var cl=[];for(var ci=0;ci<720;ci++){var ca=ci/720*Math.PI*2;cl.push([Ri*Math.cos(ca),Ri*Math.sin(ca)])}var fi=fillApply([cl],[0,0],w);if(fi){fi.key();BSTEP.splice(Math.max(0,BSTEP.length-1),0,fi.step);BCHK.push(fi.check)}}
 }
 function bend(){
   var w=wr(),A=v('A'),W=v('Wd'),Bl=v('Bl'),ri=v('ri'),thd=num('ba'),th=thd*Math.PI/180,two=sel('nb')===1,x=v('ex'),un=$('unit').value;
@@ -2046,7 +2046,7 @@ function fillMat(){
 }
 function letters(i){var s='';i=i+1;while(i>0){var r=(i-1)%26;s=String.fromCharCode(65+r)+s;i=Math.floor((i-1)/26)}return s}
 function r2(x){return Math.round(x*20)/20}
-function addBar(o){o.m=o.m||0;o.qty=o.qty||1;BARS.push(o);return o}
+function addBar(o){if(o.e1!=null)o.e1=Math.round(o.e1*1e6)/1e6;if(o.e2!=null)o.e2=Math.round(o.e2*1e6)/1e6;o.m=o.m||0;o.qty=o.qty||1;BARS.push(o);return o}
 function buildParts(){
   PL=[];var map={};
   BARS.forEach(function(b,i){
@@ -2275,6 +2275,331 @@ function drawb(){
   C=C.concat(bsx.C);if(fi)C.push(fi.check);
   setSteps(S,C);
 }
+/* ===== TASK-S BEGIN: slat and spoke layout (maths, drawing chains, tables, marking out) ===== */
+var SLAT=null,SLAT_ALL=false;
+/* Pure layout maths (all mm). o={run,sw,md(0 number,1 gap,2 pitch),lay(0 even,1 start,2 centred,3 mirror),F(first/last gap, 0=auto),n,g,p}.
+   Returns {N,first,last,inner,pitch,cen:[centre offsets from the reference edge],gaps:[first,inner..,last],notes:[]}. first+N*sw+(N-1)*inner+last = run. */
+function slatLayout(o){
+  var run=o.run,sw=o.sw,md=o.md|0,lay=o.lay|0,F=Math.max(0,o.F||0),E=1e-9,notes=[],N,gp=null,first,last,inner,k;
+  if(md===1)gp=Math.max(0,o.g);else if(md===2)gp=Math.max(0,o.p-sw);
+  var fit=function(n){return Math.max(1,Math.min(n,Math.floor(run/sw+E)))};
+  var want=md===0?Math.max(1,Math.round(o.n)):null;
+  function solve(){
+    if(lay===0){
+      if(md===0)N=want;else if(md===1)N=Math.floor((run-gp)/(sw+gp)+E);else N=Math.round((run+sw)/Math.max(o.p,sw*1.0001))-1;
+      N=fit(N);first=last=inner=(run-N*sw)/(N+1);
+    }else if(lay===1){
+      if(md===0){N=fit(want);var gE=(run-N*sw)/(N+1);first=F>0?F:gE;if(first>run-N*sw)first=Math.max(0,run-N*sw);inner=last=(run-first-N*sw)/N}
+      else{first=F>0?F:gp;N=fit(Math.floor((run-first+gp)/(sw+gp)+E));inner=gp;last=run-first-N*sw-(N-1)*gp;
+        while(last<-E&&N>1){N--;last=run-first-N*sw-(N-1)*gp}}
+    }else if(lay===2){
+      if(md===0){N=fit(want);first=last=inner=(run-N*sw)/(N+1)}
+      else{var ed=F>0?F:0;N=fit(Math.floor((run-2*ed+gp)/(sw+gp)+E));inner=gp;first=last=(run-N*sw-(N-1)*gp)/2;
+        while(first<-E&&N>1){N--;first=last=(run-N*sw-(N-1)*gp)/2}}
+    }else{
+      if(md===0){N=fit(want);var gE2=(run-N*sw)/(N+1),e=F>0?F:gE2;
+        if(N>1){inner=(run-2*e-N*sw)/(N-1);if(inner<0){e=(run-N*sw)/2;inner=0}}else{e=(run-sw)/2;inner=0}first=last=e}
+      else{var e2=F>0?F:gp;N=fit(Math.floor((run-2*e2+gp)/(sw+gp)+E));
+        if(N>1){inner=(run-2*e2-N*sw)/(N-1);if(inner<0){e2=(run-N*sw)/2;inner=0}}else{e2=(run-sw)/2;inner=0}first=last=e2}
+    }
+  }
+  solve();
+  if(want!=null&&N<want)notes.push('fewer');
+  if(N===1){inner=0}
+  var cen=[],gaps=[first],x=first;
+  for(k=0;k<N;k++){cen.push(x+sw/2);x+=sw;if(k<N-1){gaps.push(inner);x+=inner}}
+  gaps.push(last);
+  return {N:N,first:first,last:last,inner:inner,pitch:N>1?sw+inner:sw,cen:cen,gaps:gaps,notes:notes,want:want,gp:gp,run:run,sw:sw,md:md,lay:lay}
+}
+function slatPlural(n,w){return n+' '+w+(n===1?'':'s')}
+/* ---- one display list prim 'x' (screen drawing and guide sheet 1 share it) ---- */
+function xEach(p,fn){p.ops.forEach(function(o){var t=o[0];
+  if(t==='L'){fn(o[1],o[2]);fn(o[3],o[4])}
+  else if(t==='T'){var w=String(o[3]).length*o[4]*.56,a=(o[5]||0)*Math.PI/180,al=o[6]||'m',x0=al==='s'?0:al==='e'?-w:-w/2,x1=x0+w;
+    fn(o[1]+x0*Math.cos(a)-0*Math.sin(a),o[2]+x0*Math.sin(a));fn(o[1]+x1*Math.cos(a),o[2]+x1*Math.sin(a));fn(o[1]-o[4]*.5*(-Math.sin(a)),o[2]+o[4]*.5*Math.cos(a));fn(o[1]+o[4]*.5*(-Math.sin(a)),o[2]-o[4]*.5*Math.cos(a))}
+  else if(t==='F')o[1].forEach(function(q){fn(q[0],q[1])});
+  else if(t==='C'){fn(o[1]-o[3],o[2]-o[3]);fn(o[1]+o[3],o[2]+o[3])}
+  else if(t==='A'){for(var i=0;i<=12;i++){var an=(o[4]+(o[5]-o[4])*i/12)*Math.PI/180;fn(o[1]+o[3]*Math.cos(an),o[2]+o[3]*Math.sin(an))}}
+})}
+function xShift(p,dx,dy){p.ops.forEach(function(o){var t=o[0];
+  if(t==='L'){o[1]+=dx;o[3]+=dx;o[2]+=dy;o[4]+=dy}
+  else if(t==='T'||t==='C'||t==='A'){o[1]+=dx;o[2]+=dy}
+  else if(t==='F')o[1].forEach(function(q){q[0]+=dx;q[1]+=dy})})}
+var XCOL={ink:'var(--ink)',mut:'var(--mut)',acc:'var(--acc)',red:'#d92d20'};
+function xSvg(p,ts,H){
+  var Y=function(y){return f4(H-y)},s='';
+  p.ops.forEach(function(o){var t=o[0],c=XCOL[o[t==='L'?7:t==='T'?8:t==='A'?8:2]]||XCOL.mut;
+    if(t==='L')s+='<line x1="'+f4(o[1])+'" y1="'+Y(o[2])+'" x2="'+f4(o[3])+'" y2="'+Y(o[4])+'" stroke="'+c+'" stroke-width="'+(o[5]||0.9)+'" vector-effect="non-scaling-stroke"'+(o[6]?' stroke-dasharray="5 3"':'')+' stroke-linecap="round" style="pointer-events:none"/>';
+    else if(t==='F')s+='<polygon points="'+o[1].map(function(q){return f4(q[0])+','+Y(q[1])}).join(' ')+'" fill="'+XCOL[o[2]]+'" fill-opacity="'+(o[3]||.5)+'" stroke="none" style="pointer-events:none"/>';
+    else if(t==='C')s+='<circle cx="'+f4(o[1])+'" cy="'+Y(o[2])+'" r="'+f4(o[3])+'" fill="'+(o[4]?XCOL[o[4]]:'none')+'" stroke="'+(o[5]?XCOL[o[5]]:'none')+'" stroke-width="0.9" vector-effect="non-scaling-stroke" style="pointer-events:none"/>';
+    else if(t==='A'){var a0=o[4]*Math.PI/180,a1=o[5]*Math.PI/180;s+='<path d="M'+f4(o[1]+o[3]*Math.cos(a0))+' '+Y(o[2]+o[3]*Math.sin(a0))+' A'+f4(o[3])+' '+f4(o[3])+' 0 '+(Math.abs(o[5]-o[4])>180?1:0)+' '+(o[5]>o[4]?0:1)+' '+f4(o[1]+o[3]*Math.cos(a1))+' '+Y(o[2]+o[3]*Math.sin(a1))+'" fill="none" stroke="'+c+'" stroke-width="'+(o[6]||0.9)+'" vector-effect="non-scaling-stroke"'+(o[7]?' stroke-dasharray="5 3"':'')+' style="pointer-events:none"/>'}
+    else if(t==='T'){var al=o[6]||'m',ed=o[9];
+      s+='<text transform="translate('+f4(o[1])+' '+Y(o[2])+') rotate('+f4(-(o[5]||0))+')" dy=".35em" font-size="'+f4(o[4])+'" text-anchor="'+(al==='s'?'start':al==='e'?'end':'middle')+'" fill="'+c+'"'+(o[7]?' font-weight="700"':'')+' paint-order="stroke" stroke="var(--card)" stroke-width="'+f4(o[4]*.3)+'" stroke-linejoin="round"'+(ed?' class="dl sl" data-s="'+esc(o[3])+'" style="cursor:pointer"':' class="sl" style="pointer-events:none"')+'>'+esc(o[3])+'</text>'}
+  });
+  return '<g class="slx">'+s+'</g>';
+}
+function xPdf(doc,p,Mp,c){
+  var A=Mp(0,0),B=Mp(1,0),sc=Math.hypot(B[0]-A[0],B[1]-A[1]),col=function(k){return k==='ink'?c.txt:k==='acc'?c.acc:k==='red'?[217,45,32]:c.mut};
+  p.ops.forEach(function(o){var t=o[0],q,r;
+    if(t==='L'){q=Mp(o[1],o[2]);r=Mp(o[3],o[4]);var k=col(o[7]);doc.setDrawColor(k[0],k[1],k[2]);doc.setLineWidth(o[5]>1?.3:.15);doc.setLineDashPattern(o[6]?[1.2,.9]:[],0);doc.line(q[0],q[1],r[0],r[1]);doc.setLineDashPattern([],0)}
+    else if(t==='F'&&o[1].length>2){var k2=col(o[2]),bg=c.bg,f=o[3]||.5;doc.setFillColor(Math.round(k2[0]*f+bg[0]*(1-f)),Math.round(k2[1]*f+bg[1]*(1-f)),Math.round(k2[2]*f+bg[2]*(1-f)));
+      var q0=Mp(o[1][0][0],o[1][0][1]),rel=[],pv=q0;for(var i=1;i<o[1].length;i++){var qq=Mp(o[1][i][0],o[1][i][1]);rel.push([qq[0]-pv[0],qq[1]-pv[1]]);pv=qq}doc.lines(rel,q0[0],q0[1],[1,1],'F',true)}
+    else if(t==='C'){q=Mp(o[1],o[2]);if(o[4]){var k3=col(o[4]);doc.setFillColor(k3[0],k3[1],k3[2])}if(o[5]){var k4=col(o[5]);doc.setDrawColor(k4[0],k4[1],k4[2])}doc.setLineWidth(.15);doc.circle(q[0],q[1],o[3]*sc,o[4]&&o[5]?'FD':o[4]?'F':'S')}
+    else if(t==='A'){var k5=col(o[8]);doc.setDrawColor(k5[0],k5[1],k5[2]);doc.setLineWidth(.15);doc.setLineDashPattern(o[7]?[1.2,.9]:[],0);var n=Math.max(6,Math.ceil(Math.abs(o[5]-o[4])/6)),a=null;for(var j=0;j<=n;j++){var an=(o[4]+(o[5]-o[4])*j/n)*Math.PI/180,b=Mp(o[1]+o[3]*Math.cos(an),o[2]+o[3]*Math.sin(an));if(a)doc.line(a[0],a[1],b[0],b[1]);a=b}doc.setLineDashPattern([],0)}
+    else if(t==='T'){q=Mp(o[1],o[2]);var k6=col(o[8]);doc.setTextColor(k6[0],k6[1],k6[2]);doc.setFont('helvetica',o[7]?'bold':'normal');doc.setFontSize(Math.max(4,Math.min(14,o[4]*sc*2.8346)));
+      var al=o[6]||'m';doc.text(pt(o[3]),q[0],q[1],{align:al==='s'?'left':al==='e'?'right':'center',baseline:'middle',angle:o[5]||0})}
+  });
+}
+/* ---- projection helpers ---- */
+function slatProjMax(dv,skip){
+  var m=-1e18,f=function(x,y){var t=x*dv[0]+y*dv[1];if(t>m)m=t};
+  P.forEach(function(p){if(skip&&skip.indexOf(p)>=0)return;
+    if(p.t==='l'){f(p.x1,p.y1);f(p.x2,p.y2)}else if(p.t==='c'){for(var i=0;i<16;i++)f(p.cx+p.r*Math.cos(i*Math.PI/8),p.cy+p.r*Math.sin(i*Math.PI/8))}
+    else if(p.t==='a'){for(var j=0;j<=24;j++){var an=(p.a0+(p.a1-p.a0)*j/24)*Math.PI/180;f(p.cx+p.r*Math.cos(an),p.cy+p.r*Math.sin(an))}}
+    else if(p.t==='d'){var L=Math.hypot(p.x2-p.x1,p.y2-p.y1)||1,nx=-(p.y2-p.y1)/L*p.off,ny=(p.x2-p.x1)/L*p.off;f(p.x1+nx,p.y1+ny);f(p.x2+nx,p.y2+ny)}
+    else if(p.t==='n'||p.t==='b'||p.t==='g'){f(p.x,p.y)}
+    else if(p.t==='x'&&!p.sl){xEach(p,f)}
+  });return m}
+function slatMkText(S,k){return k}
+/* decide how to label a row of cells: returns 'all' | 'zig' | 'sparse' */
+function slatLabMode(cellW,textW){if(textW<=cellW*.97)return 'all';if(textW<=cellW*1.95)return 'zig';return 'sparse'}
+function slatShow(S){var n=S.items.length;return S.showSel===1||(S.showSel===0&&n<=(S.kind==='slats'?12:24))}
+function slatPost(g0){
+  slatSummary();
+  var S=SLAT;if(!S||!S.items.length)return;
+  var ts=Math.min(Math.max(g0[2]-g0[0],g0[3]-g0[1])*.04,TCAP||1e9);S.ts=ts;S.on=slatShow(S);
+  if(S.kind==='slats')slatDrawPar(S,ts);else slatDrawRad(S,ts);
+}
+function slatBarOf(it){var best=null;it.keys.forEach(function(k){BARS.forEach(function(b){if(b.k===k&&(!best||b.len>best.len))best=b})});return best}
+function slatLenTxt(b){if(!b)return '';return (b.lo!=null&&Math.abs(b.lo-b.sh)>.005)?'long '+fmt(b.lo)+' / short '+fmt(b.sh):fmt(b.lo!=null?b.lo:b.len)}
+function slatDrawPar(S,ts){
+  var nv=S.nv,dv=S.dv,N=S.N,sw=S.sw,lo=S.lo,LY=S.LY,ops=[],it=S.items,i,pw0=('pitch '+fmt(LY.pitch)).length*.56,f=Math.max(Math.min(ts*.45,S.run*.028),Math.min(ts*.72,S.run*.045,(N>1?LY.pitch:S.run)*1.9*.97/pw0));
+  var pt=function(t,s){return [nv[0]*t+dv[0]*s,nv[1]*t+dv[1]*s]};
+  var ang=Math.atan2(nv[1],nv[0])*180/Math.PI;
+  var rot=function(){var r=ang;if(r>90||r<=-90)r+=180;return r>180?r-360:r};
+  var R=rot();
+  var uni=true,l0=null;it.forEach(function(q){var b=slatBarOf(q);q.bar=b;var L=b?b.lo:0;if(l0==null)l0=L;if(Math.abs(L-l0)>.005||(b&&b.lo!=null&&Math.abs(b.lo-b.sh)>.005))uni=false});
+  S.uniform=uni;
+  var base=slatProjMax(dv),eq=function(a,b){return Math.abs(a-b)<.005};
+  if(!S.on){
+    if(S.showSel===0){var s0=base+ts*1.1,pp=pt(lo+S.run/2,s0);ops.push(['T',pp[0],pp[1],N+' slats, gap '+fmt(LY.inner)+', pitch '+fmt(LY.pitch)+' (list in the key)',f,R,'m',0,'mut']);P.push({t:'x',ops:ops,sl:1})}
+    return}
+  /* the overall dimension lines that run the same way sit just outside the part: move them out past our rows */
+  var pushed=[];P.forEach(function(p){if(p.t!=='d')return;var L=Math.hypot(p.x2-p.x1,p.y2-p.y1);if(L<1e-9)return;var ux=(p.x2-p.x1)/L,uy=(p.y2-p.y1)/L;
+    if(Math.abs(ux*nv[1]-uy*nv[0])>1e-6)return;var n2=[-uy,ux],lev=p.x1*dv[0]+p.y1*dv[1]+p.off*(n2[0]*dv[0]+n2[1]*dv[1]);if(lev>=S.hiS-1e-6)pushed.push([p,n2[0]*dv[0]+n2[1]*dv[1]>0?1:-1])});
+  base=slatProjMax(dv,pushed.map(function(q){return q[0]}));
+  var cur=base+ts*.35,sTag=cur+f*.75;cur=sTag+f*.75;
+  var sLen=null;if(!uni){sLen=cur+f*.62;cur=sLen+f*.85}
+  var sGap=cur+f*1.5,sPit=sGap+f*3.1,sOpen=sPit+f*2.5,top=sOpen+f*2.7;
+  S.depth=top-base;
+  pushed.forEach(function(q){q[0].off+=q[1]*(S.depth+ts*.3)});
+  var tk=function(t,s,h,w,col){var a=pt(t,s-h),b=pt(t,s+h);ops.push(['L',a[0],a[1],b[0],b[1],w||.9,0,col||'mut'])};
+  var seg=function(t0,t1,s,w,col,dash){var a=pt(t0,s),b=pt(t1,s);ops.push(['L',a[0],a[1],b[0],b[1],w||.9,dash||0,col||'mut'])};
+  var txt=function(t,s,str,size,bold,col,edit,al){var a=pt(t,s);ops.push(['T',a[0],a[1],str,size||f,R,al||'m',bold?1:0,col||'ink',edit?1:0])};
+  /* numbers (and cut lengths when they differ) above every slat, dotted line down to the slat end */
+  var nOK=N<=60,stepN=N<=26?1:5,cc=LY.cen;
+  var tagW=String(N).length*f*.6*1.15,minP=Math.max(tagW*1.1,.1);
+  for(i=0;i<N&&nOK;i++){
+    var show=stepN===1||i===0||i===N-1||(i+1)%stepN===0;if(!show)continue;
+    if(N>1&&LY.pitch<tagW*.9&&!(i===0||i===N-1||(i+1)%5===0))continue;
+    var t=lo+cc[i],tp=it[i].top>-1e17?it[i].top:S.hiS;
+    var a=pt(t,tp+sw*.0),b=pt(t,sTag-f*.5);ops.push(['L',a[0],a[1],b[0],b[1],.9,1,'mut']);
+    txt(t,sTag,String(i+1),f*1.05,1,'acc')}
+  if(!uni){
+    var lt=it.map(function(q){return q.bar?fmt(q.bar.lo!=null?q.bar.lo:q.bar.len):''}),lw=0;lt.forEach(function(s2){lw=Math.max(lw,s2.length*f*.62*.56)});
+    var pitchE=N>1?LY.pitch:S.run,all=lw<=pitchE*.97;
+    it.forEach(function(q,j){if(all||j===0||j===N-1||j===Math.floor((N-1)/2))txt(lo+cc[j],sLen,lt[j],f*.62,0,'ink')});
+    if(!all)txt(lo-ts*.2,sLen,'cut lengths (all in the table)',f*.6,0,'mut',0,'e')}
+  /* gap ruler: slat blocks on one line, labelled gaps */
+  seg(lo,lo+S.run,sGap,.9);tk(lo,sGap,f*.35);tk(lo+S.run,sGap,f*.35);
+  for(i=0;i<N;i++){var n0=lo+LY.cen[i]-sw/2,n1=n0+sw,hh=f*.17,q0=pt(n0,sGap-hh),q1=pt(n1,sGap-hh),q2=pt(n1,sGap+hh),q3=pt(n0,sGap+hh);ops.push(['F',[q0,q1,q2,q3],'acc',.7])}
+  var gl=[],gx=lo;
+  for(i=0;i<=N;i++){var gw=LY.gaps[i],txtG=(i===0&&!eq(LY.first,LY.inner)&&N>1)?'first '+fmt(gw):(i===N&&!eq(LY.last,LY.inner)&&N>1)?'last '+fmt(gw):'gap '+fmt(gw);gl.push({c:gx+gw/2,w:gw,s:txtG});gx+=gw+(i<N?sw:0)}
+  var gsub=[];gl.forEach(function(q,j){if(N<=4||j<2||j===N)gsub.push(j)});
+  var gmax=0;gsub.forEach(function(j){gmax=Math.max(gmax,gl[j].s.length*f*.56)});
+  var gm=slatLabMode(N>1?LY.pitch:S.run,gmax);
+  gsub.forEach(function(j,ix){var lvl=gm==='zig'&&ix%2===1?-1:1;txt(gl[j].c,sGap+lvl*f*.72,gl[j].s,f,0,'ink',1)});
+  if(N>4){var mid2=lo+LY.cen[2]-sw/2-LY.inner/2;txt(mid2,sGap+f*.72,'\u2026',f,1,'mut')}
+  /* pitch chain centre to centre */
+  if(N>1){
+    seg(lo+cc[0],lo+cc[N-1],sPit,.9);for(i=0;i<N;i++)tk(lo+cc[i],sPit,f*.3);
+    var pm=slatLabMode(LY.pitch,('pitch '+fmt(LY.pitch)).length*f*.56),sp=N>3;
+    for(i=0;i<N-1;i++){if(sp&&i>1)break;var lv=pm==='zig'&&i%2===1?-1:1;txt(lo+(cc[i]+cc[i+1])/2,sPit+lv*f*.72,'pitch '+fmt(LY.pitch),f,0,'ink',1)}
+    if(sp)txt(lo+cc[N-1]+f*.5,sPit,'x '+(N-1)+' equal',f,1,'acc',0,'s');
+  }
+  /* clear opening */
+  seg(lo,lo+S.run,sOpen,.9);tk(lo,sOpen,f*.4);tk(lo+S.run,sOpen,f*.4);
+  txt(lo+S.run/2,sOpen+f*.72,'clear opening '+fmt(S.run),f,0,'ink',1);
+  /* where 0 is */
+  var zs=S.refName||slatRefName(S);txt(lo,sOpen+f*2.0,'0 = '+zs,f*.8,0,'mut',0,'s');
+  P.push({t:'x',ops:ops,sl:1});
+}
+function slatRefName(S){
+  var a=((S.ang%360)+360)%360;
+  if(a<.5||a>359.5)return 'left edge of the opening';if(Math.abs(a-90)<.5)return 'bottom edge of the opening';if(Math.abs(a-180)<.5)return 'right edge of the opening';if(Math.abs(a-270)<.5)return 'top edge of the opening';
+  return 'the first edge (lower left side) of the opening';
+}
+function slatDrawRad(S,ts){
+  var N=S.N,it=S.items,f=ts*.72,ops=[],cx=S.centre[0],cy=S.centre[1],step=360/N,i;
+  var dirOf=function(deg){var th=deg*Math.PI/180;return [Math.sin(th),Math.cos(th)]};
+  it.forEach(function(q){q.bar=slatBarOf(q)});
+  var uni=true,l0=null,lmin=1e18,lmax=0;it.forEach(function(q){var L=q.bar?q.bar.lo:0;if(l0==null)l0=L;if(Math.abs(L-l0)>.005)uni=false;lmin=Math.min(lmin,L);lmax=Math.max(lmax,L)});S.uniform=uni;
+  var rmax=0,rmin=1e18;it.forEach(function(q){if(q.r1>rmax)rmax=q.r1;if(q.r0<rmin)rmin=q.r0});if(rmin>1e17)rmin=0;
+  var base=slatProjMax([0,1]);
+  if(!S.on){if(S.showSel===0){ops.push(['T',cx,base+ts*.8,N+' spokes, every '+(+step.toFixed(2))+' degrees (list in the key)',f,0,'m',0,'mut']);P.push({t:'x',ops:ops,sl:1})}return}
+  /* small marks inside the drawing are scaled to the ring, the words go in a legend above it */
+  var fs=Math.min(f,Math.max((rmax-rmin)*.2,ts*.2)),rt=function(deg,r){var d=dirOf(deg);return [cx+d[0]*r,cy+d[1]*r]};
+  it.forEach(function(q,j){var a=rt(q.ang,q.r1-fs*1.1);ops.push(['T',a[0],a[1],String(j+1),fs*1.05,0,'m',1,'acc'])});
+  var rA=rmin+(rmax-rmin)*.5,a1=it[0].ang,a2=a1+step;
+  if(N>1){var m1=90-a1,m2=90-a2;ops.push(['A',cx,cy,rA,m1,m2,1.5,0,'acc']);
+    [m1,m2].forEach(function(m){var c0=Math.cos(m*Math.PI/180),s0=Math.sin(m*Math.PI/180);ops.push(['L',cx+(rA-fs*.4)*c0,cy+(rA-fs*.4)*s0,cx+(rA+fs*.4)*c0,cy+(rA+fs*.4)*s0,1.5,0,'acc'])});
+    var pm=rt((a1+a2)/2,rA+fs*1.2);ops.push(['T',pm[0],pm[1],(+step.toFixed(2))+'\u00b0',fs,0,'m',0,'ink'])}
+  if(Math.abs(S.a0)>.005){var pv=rt(0,rmax);ops.push(['L',cx,cy,pv[0],pv[1],.9,1,'mut']);
+    var rB=rmin+(rmax-rmin)*.28;ops.push(['A',cx,cy,rB,90,90-a1,1.2,0,'ink']);
+    var pf=rt(a1/2,rB+fs*1.2);ops.push(['T',pf[0],pf[1],(+S.a0.toFixed(2))+'\u00b0',fs,0,'m',0,'ink'])}
+  /* legend */
+  var y=base+ts*.7,rows=[];
+  rows.push([N+' spokes, every '+(+step.toFixed(2))+'\u00b0 (clockwise)',1]);
+  rows.push([Math.abs(S.a0)>.005?'spoke 1 is '+(+S.a0.toFixed(2))+'\u00b0 from 12 o\u2019clock':'spoke 1 points straight up (12 o\u2019clock)',1]);
+  rows.push([uni?'each spoke '+slatLenTxt(it[0].bar)+' long':'lengths '+fmt(lmin)+' to '+fmt(lmax)+' (see the table)',uni]);
+  if(S.rh>0)rows.push(['spokes start '+fmt(rmin)+' from the centre',1]);
+  rows.reverse().forEach(function(r,k){ops.push(['T',cx,y+k*f*1.4,r[0],f,0,'m',0,'ink',r[1]?1:0])});
+  P.push({t:'x',ops:ops,sl:1});
+}
+/* ---- summary under the fields ---- */
+function slatSummaryData(){
+  var S=SLAT;if(!S)return null;
+  if(S.kind==='spokes'){return {txt:'<b>'+slatPlural(S.N,'spoke')+'</b>, every '+(+(360/S.N).toFixed(2))+'\u00b0'+(Math.abs(S.a0)>.005?', first at '+(+S.a0.toFixed(2))+'\u00b0':', first straight up'),warn:[]}}
+  var L=S.LY,un=$('unit').value,w=[],eq=function(a,b){return Math.abs(a-b)<.005};
+  var t='<b>'+slatPlural(L.N,'slat')+'</b>, gap '+fmt(L.inner)+' '+un;
+  if(L.N>1){if(eq(L.first,L.inner)&&eq(L.last,L.inner))t+=' (same at both ends)';else if(eq(L.first,L.last))t+=', first and last gap '+fmt(L.first);else t+=', first gap '+fmt(L.first)+', last gap '+fmt(L.last)}
+  else t+=', gap each side '+fmt(L.first);
+  t+=' \u00b7 centre to centre '+fmt(L.pitch)+' '+un;
+  if(L.want!=null&&L.N<L.want)w.push('Only '+L.N+' slats fit in '+fmt(S.run)+' '+un+' (you asked for '+L.want+').');
+  if(S.lay===1&&L.md!==0&&L.N>1&&!eq(L.last,L.inner))w.push('The last gap is '+fmt(L.last)+' '+un+', not '+fmt(L.inner)+' like the others.');
+  if(S.lay===3&&L.md!==0&&L.gp!=null&&L.N>1&&!eq(L.inner,L.gp))w.push('The gap between slats had to become '+fmt(L.inner)+' '+un+' (you asked for '+fmt(L.gp)+') so the ends match.');
+  if(S.lay===0&&L.md!==0&&L.gp!=null&&!eq(L.inner,L.gp))w.push('Gap adjusted to '+fmt(L.inner)+' '+un+' (you asked for '+fmt(L.gp)+') so all gaps come out equal.');
+  if(L.inner<-1e-9||(L.N>1&&L.inner<.5))w.push('The slats touch each other.');
+  S.warn=w;
+  var odd=(S.lay===1&&L.md!==0&&L.N>1&&!eq(L.last,L.inner))||(S.lay===3&&L.md!==0&&L.gp!=null&&L.N>1&&!eq(L.inner,L.gp));
+  return {txt:t,warn:w,odd:odd||(S.lay!==0&&w.length>0)}
+}
+function slatSummary(){
+  [].forEach.call(document.querySelectorAll('.slsum'),function(e){e.remove()});
+  var d=slatSummaryData();if(!d)return;
+  ['f_ffg','q_ffg'].forEach(function(id){var e=$(id);if(!e||!e.parentNode)return;var lab=e.parentNode,div=document.createElement('div');div.className='slsum';div.style.cssText='grid-column:1/-1;font-size:14px;line-height:1.35;padding:6px 8px;border-radius:8px;background:var(--card);border:1px solid var(--line,#dcd9d1)';
+    div.innerHTML='<div>'+d.txt+'</div>'+d.warn.map(function(t){return '<div style="color:var(--acc)">'+esc(t)+'</div>'}).join('')+(d.odd?'<button type="button" class="slfix" style="margin-top:6px;min-height:44px;padding:0 12px;font-size:16px">Adjust to fit evenly</button>':'');
+    lab.parentNode.insertBefore(div,lab.nextSibling);
+    var sh=lab.style.display==='none';div.dataset.q=lab.dataset.q?'sum':'';});
+}
+document.addEventListener('click',function(e){var b=e.target.closest?e.target.closest('.slfix'):null;if(!b||!SLAT||SLAT.kind!=='slats')return;
+  var N=SLAT.LY.N;['flo','fm'].forEach(function(id){var r=$('f_'+id);if(r)r.value=0});var fn=$('f_fn');if(fn)fn.value=N;
+  ['f_flo','f_fm','f_fn'].forEach(function(id){var r=$(id);if(r)r.dispatchEvent(new Event('input',{bubbles:true}))});
+  try{fillVis();if(typeof qfillSync==='function')qfillSync();render()}catch(er){}});
+/* ===== TASK-S part 2 follows (table, marking out) ===== */
+/* ---- slat layout table (screen key area, guide) ---- */
+function slatRows(){
+  var S=SLAT;if(!S||!S.items.length)return null;var un=$('unit').value,rows;
+  S.items.forEach(function(q){if(!q.bar)q.bar=slatBarOf(q)});
+  if(S.kind==='slats'){
+    var L=S.LY;
+    rows=S.items.map(function(q,k){var b=q.bar;return [String(q.no),fmt(L.cen[k]),fmt(L.cen[k]-S.sw/2),b?slatLenTxt(b):'-',b?(cutTxt(b)||'square ends'):'-',b&&b.g?b.g.id+(b.g.qty>1?' \u00d7'+b.g.qty:''):'-']});
+    return {kind:'slats',head:['No.','Centre ('+un+')','Near edge ('+un+')','Length ('+un+')','End cut','Part'],rows:rows,note:'From the '+slatRefName(S).replace(' of the opening','')+' (0). Near edge = slat start.'};
+  }
+  rows=S.items.map(function(q){var b=q.bar;return [String(q.no),(+q.ang.toFixed(2))+'\u00b0',b?slatLenTxt(b):'-',fmt(q.r0||0),b?(cutTxt(b)||'square ends'):'-',b&&b.g?b.g.id+(b.g.qty>1?' \u00d7'+b.g.qty:''):'-']});
+  return {kind:'spokes',head:['No.','Angle from 12 o\u2019clock','Length ('+un+')','Starts at radius ('+un+')','End cut','Part'],rows:rows,note:'Angles go clockwise from straight up. Spoke 1 is the first one.'};
+}
+function slatTableHTML(){
+  var T=slatRows();if(!T)return '';
+  var rows=T.rows,n=rows.length,coll=n>12&&!SLAT_ALL,h='<div class="ph">'+(T.kind==='slats'?'Slat layout':'Spoke layout')+' ('+n+')</div><div class="slt" style="overflow-x:auto"><table style="border-collapse:collapse;font-size:13px;width:100%"><thead><tr>'+T.head.map(function(t){return '<th style="text-align:left;padding:3px 6px;border-bottom:1px solid var(--line,#dcd9d1);font-weight:600;white-space:nowrap">'+esc(t)+'</th>'}).join('')+'</tr></thead><tbody>';
+  var row=function(r){return '<tr>'+r.map(function(t){return '<td style="padding:3px 6px;white-space:nowrap">'+esc(t)+'</td>'}).join('')+'</tr>'};
+  if(coll){rows.slice(0,3).forEach(function(r){h+=row(r)});h+='<tr><td colspan="'+T.head.length+'" style="padding:3px 6px;color:var(--mut)">\u2026 '+(n-5)+' more with the same spacing \u2026</td></tr>';rows.slice(n-2).forEach(function(r){h+=row(r)})}
+  else rows.forEach(function(r){h+=row(r)});
+  h+='</tbody></table></div>';
+  if(n>12)h+='<button type="button" class="sltall" style="min-height:44px;font-size:16px;margin-top:4px">'+(SLAT_ALL?'Show fewer rows':'Show all '+n+' rows')+'</button>';
+  h+='<div class="mut" style="font-size:13px;margin-top:4px">'+esc(T.note)+'</div>';
+  return h;
+}
+document.addEventListener('click',function(e){var b=e.target.closest?e.target.closest('.sltall'):null;if(!b)return;SLAT_ALL=!SLAT_ALL;try{N.keys()}catch(er){}});
+/* ---- marking-out cards ---- */
+function vSlatStick(S,H){
+  var L=S.LY,d=VD(260,H),x0=24,x1=236,k=(x1-x0)/S.run,yb=Math.round(H*.4),h=16,N=L.N,i,sw=S.sw;
+  d.T(130,11,'0 = '+slatRefName(S),9,'mut','m',0);
+  d.R(x0,yb,x1-x0,h,'bar','ink',1.4);
+  for(i=0;i<N;i++){var n0=L.cen[i]-sw/2;d.R(x0+n0*k,yb,Math.max(sw*k,1.2),h,'acc','ink',.8)}
+  var lw=function(v){return String(v).length*4.7},mx=0;
+  var nears=[],fars=[];for(i=0;i<N;i++){nears.push(fmt(L.cen[i]-sw/2));fars.push(fmt(L.cen[i]+sw/2))}
+  nears.concat(fars).forEach(function(t){mx=Math.max(mx,lw(t))});
+  var sp=N>1?L.pitch*k:x1-x0,mode=mx<=sp*.95?'all':(mx<=sp*1.9?'zig':'sparse');
+  var show=function(j){return mode!=='sparse'||j<3||j>=N-2};
+  for(i=0;i<N;i++){if(!show(i)){if(i===3)d.T(x0+(L.cen[3]-sw/2)*k+4,yb-18,'\u2026',11,'mut','m',1);continue}
+    var up=mode==='zig'&&i%2===1?yb-31:yb-19,dn=mode==='zig'&&i%2===1?yb+h+31:yb+h+19;
+    var xn=x0+(L.cen[i]-sw/2)*k,xf=x0+(L.cen[i]+sw/2)*k;
+    d.L(xn,yb-3,xn,yb-(mode==='zig'&&i%2===1?24:12),'ink',.8);d.T(xn,up-0,nears[i],8,'ink','m',1);
+    d.L(xf,yb+h+3,xf,yb+h+(mode==='zig'&&i%2===1?24:12),'mut',.8);d.T(xf,dn,fars[i],8,'mut','m',0)}
+  d.L(x0,yb-22,x0,yb+h+22,'red',1.8);d.T(x0,yb+h+34,'0',10,'red','m',1);
+  d.L(x1,yb-3,x1,yb+h+3,'ink',1);d.T(x1,yb+h+34,fmt(S.run),9,'ink','m',1);
+  d.T(130,H-26,'above the rail: slat starts   below: slat ends',8.5,'mut','m',0);
+  d.T(130,H-12,'all measured from the 0 end',9,'ink','m',1);
+  d.I('tape',4,H-30,18);vUnitTag(d);return d}
+function vSlatSpacer(S){
+  var L=S.LY,d=VD(260,138),gp=L.inner;
+  d.R(60,22,34,70,'acc','ink',1.6);d.R(166,22,34,70,'acc','ink',1.6);
+  d.R(94,30,72,54,'wrn','ink',1.6);
+  d.DM(94,100,166,100,fmt(gp),0,'ink');
+  d.T(130,57,'spacer',11,'ink','m',1);
+  d.T(130,126,'cut a block '+fmt(gp)+' wide',10,'ink','m',1);
+  d.T(77,14,'slat',9,'mut','m',0);d.T(183,14,'slat',9,'mut','m',0);
+  d.I('saw',6,6,22);vUnitTag(d);return d}
+function vSpokeAngles(S){
+  var N=S.N,d=VD(260,150),cx=130,cy=76,R=56,i,step=360/N;
+  d.C(cx,cy,R,null,'mut',1.2);
+  for(i=0;i<N;i++){var a=(S.a0+i*step)*Math.PI/180,x=cx+R*Math.sin(a),y=cy-R*Math.cos(a);d.L(cx,cy,x,y,'ink',1.6);
+    if(N<=16)d.T(cx+(R+10)*Math.sin(a),cy-(R+10)*Math.cos(a),String(i+1),8.5,'acc','m',1)}
+  d.L(cx,cy-R-14,cx,cy,'red',1,[3,3]);
+  var a0=(S.a0)*Math.PI/180,a1=(S.a0+step)*Math.PI/180;d.A(cx,cy,26,90-S.a0,90-S.a0-step,'acc',1.6,1);
+  var mid=(S.a0+step/2)*Math.PI/180;d.PL(cx+40*Math.sin(mid),cy-40*Math.cos(mid),(+step.toFixed(2))+'\u00b0',9.5,'ink');
+  d.T(130,140,'every '+(+step.toFixed(2))+'\u00b0'+(Math.abs(S.a0)>.005?', first '+(+S.a0.toFixed(2))+'\u00b0 from 12':', first straight up'),9.5,'ink','m',1);
+  d.I('tape',4,4,18);return d}
+function slatCards(){
+  var S=SLAT,out=[];if(!S||!S.items.length)return out;
+  try{
+    if(S.kind==='slats'){
+      var L=S.LY;
+      out.push({kind:'mark',phase:'join',re:/^Fit the/,cap:'Marking stick: '+L.N+' slats, first starts '+fmt(L.first)+' from the edge',tip:['tape','Transfer marks with a tape'],fig:vSlatStick(S,150)});
+      if(L.N>1)out.push({kind:'spacer',phase:'join',re:/^Fit the/,cap:'Spacer block '+fmt(L.inner)+' wide between slats',tip:['clamp','Clamp slat, block, slat'],fig:vSlatSpacer(S)});
+    }else out.push({kind:'mark',phase:'join',re:/^Fit the/,cap:'Mark '+S.N+' spokes every '+(+(360/S.N).toFixed(2))+' degrees',tip:['tape','Mark from 12 o\u2019clock'],fig:vSpokeAngles(S)});
+  }catch(e){console.error('slat cards',e)}
+  return out;
+}
+/* ---- guide page: marking out ---- */
+function slatGuidePage(doc,c,W,H,M,job,un,np){
+  var S=SLAT,T=slatRows();if(!S||!T)return false;
+  var title=(S.kind==='slats'?'MARKING OUT SLATS - ':'MARKING OUT SPOKES - ')+job.toUpperCase(),y=np(title),x0=M+6,lw=146,rx=x0+lw+8,rw=W-M-6-rx,bot=H-M-6;
+  // drawing (same drawing as sheet 1, with the slat chains)
+  var f=bbox(true),fw=f[2]-f[0],fh=f[3]-f[1],ah=bot-y-70,sc=Math.min((lw-4)/fw,(ah-2)/fh,5),ox=x0+(lw-fw*sc)/2,oy=y+(ah-fh*sc)/2;
+  var Mp=function(x,yy){return [ox+(x-f[0])*sc,oy+(f[3]-yy)*sc]};
+  doc.setDrawColor(c.line[0],c.line[1],c.line[2]);doc.setLineWidth(.2);doc.rect(x0,y-2,lw,ah+2);
+  drawPat(doc,Mp,sc,1,1,c);gDims(doc,Mp,c);
+  // stick / angles + spacer
+  var fy=y+ah+4;
+  if(S.kind==='slats'){visPdf(doc,vSlatStick(S,150),x0,fy,lw,62,c)}else visPdf(doc,vSpokeAngles(S),x0,fy,lw,62,c);
+  // table
+  var rows=T.rows,cw=T.kind==='slats'?[9,.2,.2,.3,.2,.1]:[9,.2,.3,.2,.2,.1],tw=rw,cx=[],xx=rx,i,widths=cw.map(function(q,j){return j===0?9:q*(tw-9)/(1-cw[0]/ (tw-9) * 0 ) });
+  var rest=cw.slice(1),sum=rest.reduce(function(a,b){return a+b},0);widths=[9].concat(rest.map(function(q){return q/sum*(tw-9)}));
+  widths.forEach(function(q){cx.push(xx);xx+=q});
+  function head(yy){gtx(doc,c,6.5,1,'mut');T.head.forEach(function(t,j){doc.text(doc.splitTextToSize(pt(t),widths[j]-1).slice(0,2),cx[j],yy)});doc.setDrawColor(c.line[0],c.line[1],c.line[2]);doc.setLineWidth(.2);doc.line(rx,yy+5.2,rx+tw,yy+5.2);return yy+9}
+  var ty=head(y+1),rh=4.6,maxY=S.kind==='slats'&&S.LY.N>1?bot-62:bot;
+  for(i=0;i<rows.length;i++){
+    if(ty>maxY-4){ty=np(title+' (table continued)');ty=head(ty)}
+    gtx(doc,c,7.5,0,'txt');rows[i].forEach(function(t,j){doc.text(pt(t),cx[j],ty,{maxWidth:widths[j]-.5})});ty+=rh}
+  gtx(doc,c,6.5,0,'mut');doc.text(doc.splitTextToSize(pt(T.note),tw),rx,Math.min(ty+3,maxY));
+  if(S.kind==='slats'&&S.LY.N>1)visPdf(doc,vSlatSpacer(S),rx,bot-58,tw,56,c);
+  return true;
+}
+/* ---- 3D: slats and spokes carry the same numbers as the table ---- */
+function slatId3(b){if(!SLAT||!b||!b.slatNo||SLAT.items.length>24)return null;return (SLAT.kind==='slats'?'S':'Sp')+b.slatNo}
+/* ===== TASK-S END ===== */
 /* ---- slats / spokes ---- */
 function fillApply(loops,centre,wFrame){
   var nP0=P.length;try{return fillApply0(loops,centre,wFrame)}finally{FPV=P.slice(nP0).filter(function(p){return p.t==='f'}).map(function(p){return p.pts.map(function(q){return [q[0],q[1]]})})}}
@@ -2285,14 +2610,13 @@ function fillApply0(loops,centre,wFrame){
   if(ft===1){
     var ang=num('fa')*Math.PI/180,dv=[-Math.sin(ang),Math.cos(ang)],nv=[Math.cos(ang),Math.sin(ang)],lo=1e18,hi=-1e18;
     loops.forEach(function(pl){pl.forEach(function(q){var t=dot(q,nv);if(t<lo)lo=t;if(t>hi)hi=t})});
-    var run=hi-lo,md=sel('fm'),N;
-    if(md===0)N=Math.max(1,Math.round(num('fn')));
-    else if(md===1){var g0=v('fg');N=Math.max(1,Math.floor((run-g0)/(sw+g0)))}
-    else{var pp=v('fpt');N=Math.max(1,Math.round((run+sw)/Math.max(pp,sw*1.0001))-1)}
-    if(N*sw>run){N=Math.max(1,Math.floor(run/sw))}
-    var g=(run-N*sw)/(N+1),pitch=sw+g,pieces=0,k;
+    var run=hi-lo,md=sel('fm');
+    var LY=slatLayout({run:run,sw:sw,md:md,lay:$('f_flo')?sel('flo'):0,F:$('f_ffg')?v('ffg'):0,n:num('fn'),g:v('fg'),p:v('fpt')});
+    var N=LY.N,g=LY.inner,pitch=LY.pitch,pieces=0,k,hiS=-1e18;
+    loops.forEach(function(pl){pl.forEach(function(q){var t=dot(q,dv);if(t>hiS)hiS=t})});
+    SLAT={kind:'slats',LY:LY,N:N,sw:sw,run:run,lo:lo,ang:num('fa'),nv:nv,dv:dv,hiS:hiS,items:[],showSel:$('f_fsd')?sel('fsd'):0,md:md,lay:$('f_flo')?sel('flo'):0,x:x};
     for(k=0;k<N;k++){
-      var c=lo+g+sw/2+k*pitch,p0=[nv[0]*c,nv[1]*c],iv=intervals(lineHits(p0,dv,loops));
+      var c=lo+LY.cen[k],p0=[nv[0]*c,nv[1]*c],iv=intervals(lineHits(p0,dv,loops)),SI={no:k+1,c:LY.cen[k],near:LY.cen[k]-sw/2,far:LY.cen[k]+sw/2,keys:[],top:-1e18,bot:1e18};SLAT.items.push(SI);
       var pL=[nv[0]*(c-sw/2),nv[1]*(c-sw/2)],pR=[nv[0]*(c+sw/2),nv[1]*(c+sw/2)],iL=intervals(lineHits(pL,dv,loops)),iR=intervals(lineHits(pR,dv,loops));
       iv.forEach(function(I){
         var mid=(I[0]+I[1])/2,a=iL.filter(function(z){return z[0]<=mid&&z[1]>=mid})[0]||I,b=iR.filter(function(z){return z[0]<=mid&&z[1]>=mid})[0]||I;
@@ -2300,24 +2624,26 @@ function fillApply0(loops,centre,wFrame){
         var L0=[pL[0]+dv[0]*a[0],pL[1]+dv[1]*a[0]],L1=[pL[0]+dv[0]*a[1],pL[1]+dv[1]*a[1]],R0=[pR[0]+dv[0]*b[0],pR[1]+dv[1]*b[0]],R1=[pR[0]+dv[0]*b[1],pR[1]+dv[1]*b[1]];
         var Ll=a[1]-a[0],Lr=b[1]-b[0],lo2=Math.max(Ll,Lr),sh2=Math.min(Ll,Lr);
         var e0=Math.abs(degs(Math.atan2(dot([R0[0]-L0[0],R0[1]-L0[1]],dv),sw))),e1=Math.abs(degs(Math.atan2(dot([R1[0]-L1[0],R1[1]-L1[1]],dv),sw)));
-        var key2='s'+(pieces++),cu=[e0,e1].sort();
+        if(e0<1e-6)e0=0;if(e1<1e-6)e1=0;var key2='s'+(pieces++),cu=[e0,e1].sort();SI.keys.push(key2);SI.top=Math.max(SI.top,I[1]);SI.bot=Math.min(SI.bot,I[0]);
         var geo={xl0:a[0]-I[0],xl1:a[1]-I[0],xr0:b[0]-I[0],xr1:b[1]-I[0],Lc:Lc,w:sw};
-        addBar({n:'Slat',k:key2,len:lo2+x,ang:cu[1]>.05?(+cu[0].toFixed(1)+'/'+ +cu[1].toFixed(1)):'',e1:e0,e2:e1,lo:lo2+x,sh:sh2+x,m:mi,geo:geo,sig:'F'+r2(lo2)+'/'+r2(sh2)+'/'+Math.round(cu[0]*10)+'/'+Math.round(cu[1]*10)});
+        addBar({n:'Slat',slatNo:k+1,k:key2,len:lo2+x,ang:cu[1]>.05?(+cu[0].toFixed(1)+'/'+ +cu[1].toFixed(1)):'',e1:e0,e2:e1,lo:lo2+x,sh:sh2+x,m:mi,geo:geo,sig:'F'+r2(lo2)+'/'+r2(sh2)+'/'+Math.round(cu[0]*10)+'/'+Math.round(cu[1]*10)});
         CK=key2;poly([L0,L1,R1,R0]);P.push({t:'f',pts:[L0,L1,R1,R0],kk:key2});CK=null;
         var fr=[.5,.28,.72][k%3],cm=[p0[0]+dv[0]*(I[0]+(I[1]-I[0])*fr),p0[1]+dv[1]*(I[0]+(I[1]-I[0])*fr)];P.push({t:'g',x:cm[0],y:cm[1],k:key2});
       });
     }
     out.N=N;out.g=g;out.pitch=pitch;out.pieces=pieces;
-    out.key=function(){key('Slats / bars across',pieces,1);key('Gap between them (even, also at the frame)',fmt(g));key('Spacing centre to centre',fmt(pitch));key('Slat material',M.desc,1)};
-    out.step='Slats: '+N+' bars. Set the first one '+fmt(g)+' '+un+' from the frame, then every '+fmt(pitch)+' '+un+' (bar width '+fmt(sw)+' plus the gap '+fmt(g)+'). A spacer block cut to '+fmt(g)+' '+un+' sets every gap exactly. Each slat\u2019s length and end cut is on the parts list (ends are cut to fit the frame, so curved or angled frames give different lengths).';
-    out.check='Every gap is '+fmt(g)+' '+un+' (use the spacer block).';
+    out.key=function(){key('Slats / bars across',pieces,1);key('Slat width',fmt(sw));key('Gap between slats',fmt(g));if(N>1&&Math.abs(LY.first-g)>.005||Math.abs(LY.last-g)>.005){key('First gap (frame to slat 1)',fmt(LY.first));key('Last gap (slat '+N+' to frame)',fmt(LY.last))}key('Spacing centre to centre',fmt(pitch));key('Clear opening across the slats',fmt(run));key('Slat material',M.desc,1)};
+    out.step='Slats: '+N+' bars. Set the first one '+fmt(LY.first)+' '+un+' from the frame edge, then every '+fmt(pitch)+' '+un+' centre to centre (bar width '+fmt(sw)+' plus the gap '+fmt(g)+')'+(Math.abs(LY.last-g)>.005?'. The last gap is '+fmt(LY.last)+' '+un:'')+'. A spacer block cut to '+fmt(g)+' '+un+' sets every gap exactly. Each slat\u2019s length and end cut is on the slat layout table and the parts list (ends are cut to fit the frame, so curved or angled frames give different lengths).';
+    out.check='Every gap between slats is '+fmt(g)+' '+un+(Math.abs(LY.first-g)>.005||Math.abs(LY.last-g)>.005?' (first gap '+fmt(LY.first)+', last gap '+fmt(LY.last)+')':'')+' (use the spacer block).';
   }else if(ft===2){
     var n=Math.max(2,Math.min(96,Math.round(num('fn')))),a0=num('fs')*Math.PI/180,hub=v('fh'),rh=Math.max(hub/2,0),pieces2=0,k2;
-    if(hub>3*sw){
+    if(hub>3*sw-.01){
       var Dc=hub-sw;addBar({n:'Hub ring',k:'hub',len:Math.PI*Dc+x,ang:'',e1:0,e2:0,lo:Math.PI*Dc+x,sh:Math.PI*Dc+x,m:mi,Ld:Math.PI*Dc,sig:'H'+r2(Dc),sec:[{t:'R',len:Math.PI*Dc,r:Dc/2,ang:360}]});
       var hrp={closed:true,pts:[[centre[0]+Dc/2,centre[1],1],[centre[0]-Dc/2,centre[1],1]]};CK='hub';emitPath(offPath(hrp,sw/2));emitPath(offPath(hrp,-sw/2));CK=null;P.push({t:'g',x:centre[0],y:centre[1],k:'hub'});
     }else rh=0;
+    SLAT={kind:'spokes',N:n,n:n,sw:sw,a0:num('fs'),centre:[centre[0],centre[1]],hub:hub,rh:rh,items:[],showSel:$('f_fsd')?sel('fsd'):0,x:x};
     for(k2=0;k2<n;k2++){
+      var SI2={no:k2+1,ang:num('fs')+k2*360/n,keys:[]};SLAT.items.push(SI2);
       var th=a0+k2*2*Math.PI/n,dv2=[Math.sin(th),Math.cos(th)],nv2=[Math.cos(th),-Math.sin(th)];
       var o0=[centre[0],centre[1]],pc=o0,pl=[centre[0]-nv2[0]*sw/2,centre[1]-nv2[1]*sw/2],pr=[centre[0]+nv2[0]*sw/2,centre[1]+nv2[1]*sw/2];
       var iv=intervals(lineHits(pc,dv2,loops)),iL=intervals(lineHits(pl,dv2,loops)),iR=intervals(lineHits(pr,dv2,loops));
@@ -2326,15 +2652,15 @@ function fillApply0(loops,centre,wFrame){
         var a=iL.filter(function(z){return z[0]<=mid&&z[1]>=mid})[0]||I,b=iR.filter(function(z){return z[0]<=mid&&z[1]>=mid})[0]||I,aS=Math.max(a[0],rh),bS=Math.max(b[0],rh);
         var Lc=I[1]-s0;if(Lc<Math.max(1,sw*.5))return;
         var L0=[pl[0]+dv2[0]*aS,pl[1]+dv2[1]*aS],L1=[pl[0]+dv2[0]*a[1],pl[1]+dv2[1]*a[1]],R0=[pr[0]+dv2[0]*bS,pr[1]+dv2[1]*bS],R1=[pr[0]+dv2[0]*b[1],pr[1]+dv2[1]*b[1]];
-        var Ll=a[1]-aS,Lr=b[1]-bS,lo2=Math.max(Ll,Lr),sh2=Math.min(Ll,Lr),e1=Math.abs(degs(Math.atan2(dot([R1[0]-L1[0],R1[1]-L1[1]],dv2),sw))),cu=[0,e1];
-        var key2='p'+(pieces2++);
-        addBar({n:'Spoke',k:key2,len:lo2+x,ang:e1>.05?'0/'+ +e1.toFixed(1):'',e1:0,e2:e1,lo:lo2+x,sh:sh2+x,m:mi,geo:{xl0:aS-s0,xl1:a[1]-s0,xr0:bS-s0,xr1:b[1]-s0,Lc:Lc,w:sw},sig:'P'+r2(lo2)+'/'+r2(sh2)+'/'+Math.round(e1*10)});
+        var Ll=a[1]-aS,Lr=b[1]-bS,lo2=Math.max(Ll,Lr),sh2=Math.min(Ll,Lr),e1=Math.abs(degs(Math.atan2(dot([R1[0]-L1[0],R1[1]-L1[1]],dv2),sw))),cu=[0,e1<1e-6?(e1=0):e1];
+        var key2='p'+(pieces2++);SI2.keys.push(key2);SI2.r0=s0;SI2.r1=I[1];
+        addBar({n:'Spoke',slatNo:k2+1,k:key2,len:lo2+x,ang:e1>.05?'0/'+ +e1.toFixed(1):'',e1:0,e2:e1,lo:lo2+x,sh:sh2+x,m:mi,geo:{xl0:aS-s0,xl1:a[1]-s0,xr0:bS-s0,xr1:b[1]-s0,Lc:Lc,w:sw},sig:'P'+r2(lo2)+'/'+r2(sh2)+'/'+Math.round(e1*10)});
         CK=key2;poly([L0,L1,R1,R0]);P.push({t:'f',pts:[L0,L1,R1,R0],kk:key2});CK=null;
         var cm=[pc[0]+dv2[0]*(s0+I[1])/2,pc[1]+dv2[1]*(s0+I[1])/2];P.push({t:'g',x:cm[0],y:cm[1],k:key2});
       });
     }
     out.pieces=pieces2;
-    out.key=function(){key('Spokes',pieces2,1);key('Angle between spokes',(360/n).toFixed(2)+' degrees',1);key('Spoke material',M.desc,1)};
+    out.key=function(){key('Spokes',pieces2,1);key('Angle between spokes',(360/n).toFixed(2)+' degrees',1);if(Math.abs(num('fs'))>.005)key('First spoke from 12 o\u2019clock',(+num('fs').toFixed(2))+' degrees',1);key('Spoke material',M.desc,1)};
     out.step='Spokes: '+n+' bars every '+(360/n).toFixed(2)+' degrees'+(rh>0?' round a hub ring of '+fmt(hub)+' '+un+' outside diameter':', all meeting at the centre')+'. Mark the angles with a protractor or use the 1:1 print as a jig. Spoke lengths and end cuts are on the parts list.';
     out.check='Angle between spokes '+(360/n).toFixed(2)+' degrees; all spokes the same length on a round frame.';
   }
@@ -2346,12 +2672,14 @@ function FL(){return [['ft','Fill the opening with',['Nothing (open frame)','Sla
  ['fw','Fill bar width (diameter if round)',1.5,0,'S'],['fth','Fill bar thickness or wall',.3,0,'T'],
  ['fm','How to space the slats',['I choose how many','I choose the gap I want','I choose the spacing centre to centre'],0,''],
  ['fn','Number of slats / spokes',10,'i',''],['fg','Gap I want between slats',2.5,0,''],['fpt','Spacing centre to centre',4,0,''],
- ['fa','Slat direction (0 = up and down, 90 = side to side)',0,'a',''],['fh','Spoke hub width (0 = none)',4,0,''],['fs','First spoke angle (0 = straight up)',0,'a','']]}
+ ['flo','Where the spare space goes',['Even: same gap everywhere, also at the frame','Start from the first edge (last gap is what is left)','Centred: same space at both ends','Mirror: I set the first and last gap'],0,''],['ffg','First / last gap (0 = automatic)',0,0,''],
+ ['fa','Slat direction (0 = up and down, 90 = side to side)',0,'a',''],['fh','Spoke hub width (0 = none)',4,0,''],['fs','First spoke angle (0 = straight up)',0,'a',''],
+ ['fsd','Show slat and spoke sizes on the drawing',['Automatic (on for up to 12 slats)','Show','Hide'],0,'']]}
 function fillVis(){
   if($('f_pf'))matVis();
   boxVis();
   if(!$('f_ft'))return;var t=sel('ft'),same=sel('fp')===0,show=function(i,on){var e=$('f_'+i);if(e&&e.parentNode)e.parentNode.style.display=on?'':'none'};
-  show('fp',t>0);show('fw',t>0&&!same);show('fth',t>0&&!same&&sel('fp')!==1&&sel('fp')!==2);show('fm',t===1);show('fn',t>0&&(t===2||sel('fm')===0));show('fg',t===1&&sel('fm')===1);show('fpt',t===1&&sel('fm')===2);show('fa',t===1);show('fh',t===2);show('fs',t===2);
+  show('fp',t>0);show('fw',t>0&&!same);show('fth',t>0&&!same&&sel('fp')!==1&&sel('fp')!==2);show('fm',t===1);show('fn',t>0&&(t===2||sel('fm')===0));show('fg',t===1&&sel('fm')===1);show('fpt',t===1&&sel('fm')===2);show('flo',t===1);show('ffg',t===1&&sel('flo')!==0&&sel('flo')!==2||t===1&&sel('flo')===2&&sel('fm')!==0);show('fa',t===1);show('fh',t===2);show('fs',t===2);show('fsd',t>0);
 }
 
 /* after an older bar builder (frame, polygon frame, ring) has run */
@@ -3830,7 +4158,7 @@ function fld(f,edgeF){
 }
 function qfillBuild(){
   var el=$('qfill');if(!el)return;if(MODE!=='draw'||!$('f_ft')){el.innerHTML='';return}
-  var ids=['ft','fp','fw','fth','fm','fn','fg','fpt','fa','fh','fs'],h=document.createElement('div');h.className='grid';
+  var ids=['ft','fp','fw','fth','fm','fn','fg','fpt','flo','ffg','fa','fh','fs','fsd'],h=document.createElement('div');h.className='grid';
   el.innerHTML='<div class="shn"><b>Add slats or spokes</b> <span class="mut">fills the inside of your drawing. You see it live above.</span></div>';
   ids.forEach(function(id){var r=$('f_'+id);if(!r||!r.parentNode)return;var lab=r.parentNode.cloneNode(true),c=lab.querySelector('input,select');c.id='q_'+id;lab.dataset.q=id;
     c.value=r.value;var fire=function(){var rr=$('f_'+id);rr.value=c.value;rr.dispatchEvent(new Event('input',{bubbles:true}));rr.dispatchEvent(new Event('change',{bubbles:true}));fillVis();qfillSync();if(MODE==='draw'){try{render()}catch(e){}edRender()}};
@@ -3857,6 +4185,7 @@ function bbox(inc,L){
     else if(p.t==='c'){pt(p.cx-p.r,p.cy-p.r);pt(p.cx+p.r,p.cy+p.r)}
     else if(p.t==='a'){for(var i=0;i<=60;i++){var an=(p.a0+(p.a1-p.a0)*i/60)*Math.PI/180;pt(p.cx+p.r*Math.cos(an),p.cy+p.r*Math.sin(an))}}
     else if(inc&&(p.t==='n'||p.t==='b'||p.t==='g')){pt(p.x,p.y);if(p.w)pt(p.x+p.w,p.y);if(p.pad){pt(p.x-p.pad,p.y-p.pad);pt(p.x+p.pad,p.y+p.pad)}}
+    else if(inc&&p.t==='x'){xEach(p,pt)}
     else if(inc&&p.t==='d'){var L=Math.hypot(p.x2-p.x1,p.y2-p.y1)||1,nx=-(p.y2-p.y1)/L*p.off,ny=(p.x2-p.x1)/L*p.off;pt(p.x1+nx,p.y1+ny);pt(p.x2+nx,p.y2+ny)}
   });
   return [x0,y0,x1,y1];
@@ -3865,6 +4194,7 @@ function shift(dx,dy){P.forEach(function(p){
   if(p.t==='l'||p.t==='d'){p.x1+=dx;p.x2+=dx;p.y1+=dy;p.y2+=dy}
   else if(p.t==='a'||p.t==='c'){p.cx+=dx;p.cy+=dy}
   else if(p.t==='f'){p.pts.forEach(function(q){q[0]+=dx;q[1]+=dy})}
+  else if(p.t==='x')xShift(p,dx,dy);
   else{p.x+=dx;p.y+=dy}})}
 var COL={CUT:'var(--cut)',NET:'var(--net)',HOLES:'var(--hole)'},HEX={CUT:'#000000',NET:'#ff6600',HOLES:'#0066cc'};
 function dimSvg(p,ts,H){
@@ -3893,6 +4223,7 @@ function svgBody(exp,H,ts){
         s+='<path d="M'+f4(p.cx+p.r*Math.cos(a0))+' '+Y(p.cy+p.r*Math.sin(a0))+' A'+f4(p.r)+' '+f4(p.r)+' 0 '+((p.a1-p.a0)>180?1:0)+' 0 '+f4(p.cx+p.r*Math.cos(a1))+' '+Y(p.cy+p.r*Math.sin(a1))+'"'+base+'/>'}
     }else if(!exp){
       if(p.t==='d')s+=dimSvg(p,ts,H);
+      else if(p.t==='x')s+=xSvg(p,ts,H);
       else if(p.t==='f'){if(colorOn()&&p.k!=null)s+='<polygon points="'+p.pts.map(function(q){return f4(q[0])+','+Y(q[1])}).join(' ')+'" fill="'+PAL[p.k]+'" fill-opacity=".32" stroke="none"/>'}
       else if(p.t==='g'){var gs=String(p.s||''),gr=ts*(gs.length>2?.95:gs.length>1?.8:.65);s+='<circle cx="'+f4(p.x)+'" cy="'+Y(p.y)+'" r="'+f4(gr)+'" fill="'+(colorOn()&&p.ci!=null?PAL[p.ci]:'var(--acc)')+'" stroke="#fff" stroke-width="'+f4(ts*.08)+'"/><text x="'+f4(p.x)+'" y="'+Y(p.y)+'" dy="'+f4(ts*.3)+'" font-size="'+f4(ts*(gs.length>2?.78:.95))+'" font-weight="700" text-anchor="middle" fill="#fff" style="pointer-events:none">'+esc(gs)+'</text>'}
       else if(p.t==='b')s+=(p.ed?'<g class="eb" data-e="'+esc(p.ed)+'" style="cursor:pointer">':'')+'<circle cx="'+f4(p.x)+'" cy="'+Y(p.y)+'" r="'+f4(ts*.62)+'" fill="var(--acc)"'+(p.ed&&XEHL&&XEHL.indexOf(p.ed)>=0?' stroke="var(--ink)" stroke-width="'+f4(ts*.18)+'"':'')+'/><text x="'+f4(p.x)+'" y="'+Y(p.y)+'" dy="'+f4(ts*.22)+'" font-size="'+f4(ts*.8)+'" font-weight="700" text-anchor="middle" fill="#fff"'+(p.ed?' style="pointer-events:none"':'')+'>'+p.s+'</text>'+(p.ed?'</g>':'');
@@ -3922,13 +4253,13 @@ function svgFile(){
 }
 function render(){
   SHOWSTRIPS=false;P=[];PARTS=[];TCAP=0;KEY=[];BARS=[];BSTEP=[];BCHK=[];FILLINFO=null;ASM=null;CK=null;PL=[];M3=null;VIS=null;OUTX='';XE=null;PTAB=null;BOXINFO=null;
-  BENDS=[];if(isBar())MATS=[curMat()];
+  BENDS=[];SLAT=null;if(isBar())MATS=[curMat()];
   if(isBar()&&matErr()){GW=0;$('sv').innerHTML='';$('out').textContent=matErr();pinfo();mat();return}
   SH[$('shape').value].b();
   if(isBar()&&$('shape').value!=='draw'&&BARS.length)finishBars();
   if(window.m3Hook)m3Hook();
   if(!P.some(function(p){return p.t==='l'||p.t==='a'||p.t==='c'})){GW=0;$('sv').innerHTML='';$('out').textContent=MODE==='draw'?'Nothing to build yet. Draw a shape in the Sketch tab, or pick a ready-made one in step 1.':'Enter valid dimensions.';pinfo();mat();return}
-  var g=bbox(false);shift(-g[0],-g[1]);g=bbox(false);
+  var g=bbox(false);try{slatPost(g)}catch(e){console.error('slatPost',e)}shift(-g[0],-g[1]);g=bbox(false);
   var w=g[2],h=g[3],ts=Math.min(Math.max(w,h)*.04,TCAP||1e9),f=bbox(true),m=ts*3;GW=w;GH=h;TS=ts;VB=[f[0]-m,h-f[3]-m,f[2]-f[0]+2*m,f[3]-f[1]+2*m];
   $('sv').setAttribute('viewBox',VB.map(f4).join(' '));
   $('sv').innerHTML=svgBody(false,h,ts);
@@ -3983,7 +4314,7 @@ function setMode(m){
     pick(bar?'frame':'cone');
   }
 }
-var IMG={cut:'#111',net:'#d9480f',hole:'#0369a1',mut:'#555',ink:'#111'};
+var IMG={cut:'#111',net:'#d9480f',hole:'#0369a1',mut:'#555',ink:'#111',acc:'#c2410c',card:'#ffffff'};
 function imgSvg(W){
   var ts=TS,s=$('sv').innerHTML.replace(/vector-effect="non-scaling-stroke"/g,'').replace(/stroke-width="1.5"/g,'stroke-width="'+f4(ts*.1)+'"').replace(/stroke-width="0.9"/g,'stroke-width="'+f4(ts*.06)+'"').replace(/stroke-dasharray="5 3"/g,'stroke-dasharray="'+f4(ts*.6)+' '+f4(ts*.35)+'"').replace(/var\(--(\w+)\)/g,function(_,k){return IMG[k]});
   return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="'+VB.map(f4).join(' ')+'" width="'+W+'" height="'+Math.round(W*VB[3]/VB[2])+'"><rect x="'+f4(VB[0])+'" y="'+f4(VB[1])+'" width="'+f4(VB[2])+'" height="'+f4(VB[3])+'" fill="#fff"/>'+s+'</svg>';
@@ -4051,6 +4382,7 @@ function gtx(doc,c,size,bold,col){doc.setFont('helvetica',bold?'bold':'normal');
 function gDims(doc,M,c){
   P.forEach(function(p){
     var q,w;
+    if(p.t==='x'){xPdf(doc,p,M,c);return}
     if(p.t==='d'){
       var dx=p.x2-p.x1,dy=p.y2-p.y1,L=Math.hypot(dx,dy);if(L<1e-9)return;
       var nx=-dy/L,ny=dx/L,o=p.off,A=M(p.x1+nx*o,p.y1+ny*o),B=M(p.x2+nx*o,p.y2+ny*o),S1=M(p.x1,p.y1),S2=M(p.x2,p.y2);
@@ -4142,6 +4474,7 @@ async function saveGuide(){
   gtx(doc,c,6,0,'mut');doc.text('Made with Pattern Maker. Check sizes first.',tx+1.5,ty+tbH-2);
   if(M3&&window.view3d&&v3has())try{m3Overview(doc,c,W,H,M,job,function(t){return newPage(t)},bp)}catch(e){console.error('overview page',e)}
   if(bar&&PL.length)partsPage(doc,c,W,H,M,job,un,function(t){return newPage(t)});
+  if(bar&&SLAT)try{slatGuidePage(doc,c,W,H,M,job,un,function(t){return newPage(t)})}catch(e){console.error('slat page',e)}
   if(M3&&M3.steps&&M3.steps.length&&window.view3d&&!visualSteps().length)try{m3Pages(doc,c,W,H,M,job,function(t){return newPage(t)},bp)}catch(e){}
   // ---------- sheet 2: how to make it
   var G=(bar||BSTEP.length)?{S:BSTEP,C:BCHK}:guideSteps(),cw2=W-2*M-rcW-22;
@@ -5294,10 +5627,11 @@ function m3Finish(){
   var byK={},byN={},info=M3.info||{},col=colorOn(),done={};
   BARS.forEach(function(b){if(b.g){byK[b.k]=b;if(!byN[b.n])byN[b.n]=b}});
   function lk(id){return byK[id]||byN[id]||null}
-  function mp(id){var b=lk(id);return b?b.g.id:id}
+  function mp(id){var b=lk(id);return b?(slatId3(b)||b.g.id):id}
   (M3.bars||[]).concat(M3.faces||[]).forEach(function(it){
-    var b=lk(it.id);if(!b)return;var g=b.g;it.id=g.id;if(col)it.color=PAL[g.ci];
-    if(!done[g.id]){done[g.id]=1;var gb=g.b,ends=gb.sec?'bent or rolled (see the parts list)':(cutTxt(gb)||(gb.ang?gb.ang+' degree mitre':'square ends'));
+    var b=lk(it.id);if(!b)return;var g=b.g,sid=slatId3(b);it.id=sid||g.id;if(col)it.color=PAL[g.ci];
+    if(sid&&!done[sid]){done[sid]=1;info[sid]={name:(SLAT.kind==='slats'?'Slat ':'Spoke ')+b.slatNo,qty:1,len:b.Ld||b.len,lo:b.lo,sh:b.sh,ends:cutTxt(b)||'square ends'}}
+    else if(!sid&&!done[g.id]){done[g.id]=1;var gb=g.b,ends=gb.sec?'bent or rolled (see the parts list)':(cutTxt(gb)||(gb.ang?gb.ang+' degree mitre':'square ends'));
       info[g.id]={name:g.n,qty:g.qty,len:gb.Ld||gb.len,lo:gb.lo,sh:gb.sh,ends:ends}}
   });
   M3.info=info;
@@ -5406,7 +5740,7 @@ regExport({id:'v3mtl',group:'cad',label:'Colours for the .obj (.mtl)',hint:'Keep
 /* ===== TASK-N BEGIN: workflow shell (stepper, nav, sheets), Save sheet driven by EXPORTS, form grouping ===== */
 var N={step:1,picked:false,last:{sheet:1,bar:1,draw:1},shape:{},hist:[],pre:null,open:{},lastSaved:null,lastMsg:'',openEl:null,_t:0,_h:0};
 (function(){
-var DETIDS={fold:['mk','fl','bm'],joint:['jt','bj','sm','ht'],lid:['bp','lid','fbp'],fill:['ft','fp','fw','fth','fm','fn','fg','fpt','fa','fh','fs'],more:['ri','kf','tw','lcl']};
+var DETIDS={fold:['mk','fl','bm'],joint:['jt','bj','sm','ht'],lid:['bp','lid','fbp'],fill:['ft','fp','fw','fth','fm','fn','fg','fpt','flo','ffg','fa','fh','fs','fsd'],more:['ri','kf','tw','lcl']};
 var MATIDS=['pf','bsq','bs','bs2','bth','bo','bmet','bgal','dref'];
 var GT={fold:'How it is made',joint:'Corners and joints',lid:'Base and lid',edge:'Extra metal',fill:'Slats and spokes',mat:'Material',more:'More options'};
 var GORD=['fold','joint','lid','mat','edge','fill','more'];
@@ -5626,6 +5960,7 @@ N.keys=function(){
     if(rows.length){h+='<div class="ph">Key sizes</div>'+rows.map(function(k){return '<div><small>'+esc(k[0])+'</small><b>'+esc(k[1])+(k[2]?'':' '+unitT())+'</b></div>'}).join('')}
     if(v3has()&&window.view3d&&view3d.parts){var ps=view3d.parts(M3);if(ps.length)h+='<div class="ph">Parts ('+ps.length+')</div>'+ps.slice(0,24).map(function(p){return '<div><small>'+esc(p.id)+' \u00b7 '+esc(p.name)+'</small><b>'+esc(p.detail||'')+'</b></div>'}).join('')}
   }catch(e){}
+  try{h+=slatTableHTML()}catch(e){}
   el.innerHTML=h;
 };
 N.v3steps=function(){
@@ -6226,7 +6561,7 @@ function vWeldCards(){
   return out;
 }
 /* ---- checks ---- */
-function vDiagNum(){var r=null;(BCHK||[]).forEach(function(t){if(r!=null)return;var m=/diagonal[^0-9]*([0-9]+(?:\.[0-9]+)?)/i.exec(String(t));if(m)r=parseFloat(m[1])});return r}
+function vDiagNum(){var r=null;(BCHK||[]).forEach(function(t){if(r!=null)return;var m=/diagonal[^0-9]*([0-9]+(?:\.[0-9]+)?)/i.exec(String(t));if(m)r=parseFloat(m[1])*U});return r}
 function vCheckSquare(W,H,diag,lab){
   var d=VD(260,156),asp=W/H,bw=Math.min(150,110*asp),bh=bw/asp;if(bh>96){bh=96;bw=bh*asp}
   var x=130-bw/2,y=78-bh/2;
@@ -6312,7 +6647,7 @@ function vRollCard(){
   var sh=$('shape').value,d=VD(300,170),i;
   function curl(x,y,dir){d.A(x,y,15,dir>0?200:340,dir>0?330:210,'red',3,1)}
   if(sh==='cone'){
-    var th=vKeyNum('Sector angle')||90,Ro=vKeyNum('Outer radius')||1,Ri=vKeyNum('Inner radius')||0,ri=Ro>0?Ri/Ro:0,n=Math.max(6,Math.ceil(th/8)),a0=90+th/2,a1=90-th/2,out=[],inn=[],all=[];
+    var th=vKeyNum('Sector angle')||90,Ro=(vKeyNum('Outer radius')||0)*U||1,Ri=(vKeyNum('Inner radius')||0)*U,ri=Ro>0?Ri/Ro:0,n=Math.max(6,Math.ceil(th/8)),a0=90+th/2,a1=90-th/2,out=[],inn=[],all=[];
     for(i=0;i<=n;i++){var a=(a0+(a1-a0)*i/n)*Math.PI/180;out.push([Math.cos(a),-Math.sin(a)]);inn.unshift([ri*Math.cos(a),-ri*Math.sin(a)])}
     if(th<=180)all.push([0,0]);var pts=out.concat(inn);
     var bx0=1e9,bx1=-1e9,by0=1e9,by1=-1e9;pts.concat(all).forEach(function(q){bx0=Math.min(bx0,q[0]);bx1=Math.max(bx1,q[0]);by0=Math.min(by0,q[1]);by1=Math.max(by1,q[1])});
@@ -6462,7 +6797,7 @@ function visualSteps(){
     if(bar){
       C=C.concat(vCutCards());
       C=C.concat(vBendCards());
-      if(FILLINFO&&FILLINFO.step){var m1=/^(Slats|Spokes): ?([0-9]+)/.exec(FILLINFO.step);if(m1){var ff=vPatFig(260,170);ff.I('clamp',8,6,22);vUnitTag(ff);C.push({kind:'fill',phase:'join',cap:'Fit '+m1[2]+' '+m1[1].toLowerCase()+', gaps even',tip:['square','Use a spacer block'],fig:ff})}}
+      if(FILLINFO&&FILLINFO.step){var m1=/^(Slats|Spokes): ?([0-9]+)/.exec(FILLINFO.step);if(m1){var ff=vPatFig(260,170);ff.I('clamp',8,6,22);vUnitTag(ff);C.push({kind:'fill',phase:'join',cap:'Fit '+m1[2]+' '+m1[1].toLowerCase()+(SLAT&&SLAT.kind==='slats'?', gap '+fmt(SLAT.LY.inner)+' '+$('unit').value:', angles even'),tip:['square','Use a spacer block'],fig:ff});slatCards().forEach(function(sc2){C.push(sc2)})}}
       var np=0;PL.forEach(function(g){np+=g.qty});var jc=(M3&&np>1)?vJoinCard():null;if(jc)C.push(jc);
       vWeldCards().forEach(function(c){C.push(c)});
       C=C.concat(vCheckCards(sh));
