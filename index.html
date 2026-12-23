@@ -29,7 +29,6 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-ap
 .lg i{display:inline-block;width:18px;vertical-align:middle;margin-right:5px;border-top:2px solid var(--cut)}
 .lg i.d{border-top:2px dashed var(--net)}.lg i.h{border-top:2px solid var(--hole)}
 .lg b{display:inline-grid;place-items:center;width:16px;height:16px;border-radius:50%;background:var(--acc);color:#fff;font-size:10px;margin-right:5px}
-}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 @media(max-width:430px){.grid{grid-template-columns:1fr}}
 label{display:flex;flex-direction:column;gap:5px;font-size:13px;color:var(--mut)}
@@ -100,14 +99,13 @@ label.mini.nb{display:flex;flex-direction:row;align-items:center;gap:6px;color:v
 #insp .irow{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;margin-bottom:8px}#insp .irow.sm{margin-bottom:0}
 #insp label{flex:1 1 110px;min-width:96px}#insp .irow>b{flex:1 0 100%;font-size:13px}
 #drawp .grid{margin-top:6px}
-.zb{z-index:3}#edwrap .zb{bottom:8px;right:8px}
+.zb{z-index:3}
 @media(max-width:640px){#ehint{font-size:12px;line-height:1.3;max-height:2.7em;overflow:hidden}.tb{flex-basis:54px;min-height:50px}}
 @media(max-height:620px) and (orientation:landscape){#edwrap{height:46vh}}
 @media (hover:hover){.tb:hover,.mini:hover,.tile:hover{border-color:var(--acc)}}
 .tile,.pics button,.seg button,.btn{cursor:pointer}
 details.step>summary{min-height:48px}
 .card,.step{box-shadow:none}
-#edwrap .zb{top:8px;bottom:auto;right:8px;gap:4px}
 #edwrap .zb button{opacity:.92}
 #edwrap .zb{top:auto;bottom:8px;right:auto;left:8px}
 
@@ -163,7 +161,7 @@ body{background:var(--bg);color:var(--ink);font:var(--t-base)/1.45 var(--font);-
 button,input,select,summary,label,.tile{touch-action:manipulation}
 button{font-family:inherit}
 .app{display:none}.js .app{display:grid}
-#app{position:fixed;top:0;left:0;right:0;height:100vh;height:100dvh;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr);grid-template-areas:"tb" "stp" "col";padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) 0 env(safe-area-inset-left,0px);background:var(--bg);overflow:hidden}
+#app{position:fixed;top:0;left:0;right:0;height:100vh;height:100dvh;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr);grid-template-areas:"tb" "stp" "col";padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) 0 env(safe-area-inset-left,0px);background:var(--bg);overflow:hidden;overflow:clip}
 #main{display:contents}
 #warn{position:absolute;z-index:70;left:8px;right:8px;top:8px}
 /* top bar */
@@ -281,7 +279,9 @@ kbd{font:inherit;font-size:12px;border:1px solid var(--line);border-bottom-width
 .xr .xb.busy{opacity:.7;pointer-events:none}
 .xr .xb.busy:before{content:"";width:14px;height:14px;border-radius:50%;border:2px solid currentColor;border-right-color:transparent;animation:spin .7s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
-#rec{margin-bottom:var(--s3)}
+#rec{margin-bottom:0}#rec:empty{display:none}
+.xr.isrec{box-shadow:inset 0 0 0 1.5px var(--acc);border-radius:var(--r);background:color-mix(in srgb,var(--acc) 7%,var(--card))}
+.xt b .rtag{display:inline-block;margin-left:8px;padding:1px 7px;border-radius:99px;font-size:11px;font-weight:700;letter-spacing:.03em;text-transform:uppercase;background:var(--acc);color:var(--accfg);vertical-align:1px}
 .recc{border:1.5px solid var(--acc);border-radius:var(--r);overflow:hidden;background:color-mix(in srgb,var(--acc) 7%,var(--card))}
 .recc .tag{display:inline-block;margin:var(--s3) var(--s3) 0;padding:1px 8px;border-radius:99px;font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;background:var(--acc);color:var(--accfg)}
 .msg{font-size:var(--t-sm);color:var(--mut);min-height:20px}
@@ -501,6 +501,118 @@ body.kbd #peek,body.kbd #bbar{display:none}
 #app:not([data-mode="draw"]) #sketch{display:none}
 @media(max-width:699px){:root{--toastb:172px}}
 #hold[hidden]{display:none}
+
+/* ===== TASK-X CSS: sticky reference panel ===== */
+#rp{display:none;flex:0 0 auto;flex-direction:column;margin:var(--s2) var(--s4) 0;border:1px solid var(--line);border-radius:var(--r);background:var(--card);overflow:hidden;position:relative;z-index:2;height:clamp(180px,32dvh,38dvh)}
+#app[data-rp="1"] #rp{display:flex}
+#rp[data-sz="x"]{height:max(180px,min(55dvh,calc(100dvh - 330px)))}
+#rp[data-sz="c"]{height:48px}
+@media(max-height:540px){#rp{height:clamp(120px,30dvh,38dvh)}#rp[data-sz="x"]{height:50dvh}#rp[data-sz="c"]{height:48px}}
+body.kbd #rp:not([data-sz="c"]){height:clamp(120px,calc(var(--vvh,100dvh) * .4),230px)}
+body.kbd .rp-h{height:34px}body.kbd #rp:not([data-sz="c"]) .rp-seg,body.kbd #rp-up,body.kbd #rp-full,body.kbd .rp-leg{display:none!important}body.kbd .rp-b{height:32px}
+body.kbd .rp-body{padding-bottom:4px}
+.rp-h{flex:0 0 auto;display:flex;align-items:center;gap:2px;height:48px;padding:0 2px 0 4px;border-bottom:1px solid var(--line)}
+#rp[data-sz="c"] .rp-h{border-bottom:0}
+#rp[data-sz="c"] .rp-seg,#rp[data-sz="c"] #rp-up,#rp[data-sz="c"] #rp-full,#rp[data-sz="c"] .rp-body{display:none}
+.rp-seg{flex:0 0 auto}
+#rp .rp-seg button{min-height:40px;min-width:48px;font-size:var(--t-sm)}
+.rp-seg button:disabled{opacity:.4}
+.rp-t{flex:1 1 0;min-width:0;padding:0 var(--s2);font-size:var(--t-sm);font-weight:600;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rp-b{flex:0 0 auto;width:40px;height:40px;display:grid;place-items:center;border:0;border-radius:10px;background:transparent;color:var(--ink);cursor:pointer;padding:0}
+.rp-b svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#rp[data-sz="c"] #rp-col svg{transform:rotate(180deg)}
+.rp-body{flex:1 1 auto;min-height:0;display:flex;gap:6px;padding:4px 6px 6px}
+.rp-key{flex:0 0 40%;max-width:200px;min-width:0;display:flex;align-items:center}
+.rp-key[hidden]{display:none}
+.rp-key .fig{margin:0;max-width:none;width:100%;height:auto;max-height:100%;color:var(--ink)}
+.rp-main{flex:1 1 0;min-width:0;position:relative;touch-action:pan-y}
+.rp-main>svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+.zx .zl{cursor:pointer}
+.zx .zr{fill:var(--line);stroke:none}
+.zx .zl text{fill:var(--ink);font-size:16.5px;font-weight:700;text-anchor:middle;stroke:none}
+.zx .zd{fill:none;stroke:var(--mut);stroke-width:1.4;vector-effect:non-scaling-stroke}
+.zx .zl.hl .zr{fill:var(--acc)}.zx .zl.hl text{fill:var(--accfg)}.zx .zl.hl .zd{stroke:var(--acc);stroke-width:3.4}
+.fon .zl:not(.hl){opacity:.4}
+#shapefig .fig.zx{max-width:210px}
+.rp-main .rd,.rp-main .bb{cursor:pointer}
+.rp-main .rd.hl path{stroke:var(--acc);stroke-width:2.8}
+.rp-main .rd.hl polygon{fill:var(--acc)}
+.rp-main .rd.hl text{fill:var(--acc);font-weight:700}
+.rp-main .bb.hl circle{stroke:var(--ink);stroke-width:2.4;vector-effect:non-scaling-stroke}
+.rp-main.fon>svg>:not(.hl){opacity:.4}
+.rp-main .hl,.zx .zl.hl .zr,.zx .zl.hl .zd{animation:rpp 1s ease-in-out infinite}
+@keyframes rpp{0%,100%{opacity:1}50%{opacity:.55}}
+.bd.nob{display:none}
+@media(max-width:359px){#rp{margin:var(--s2) var(--s3) 0}.rp-key{flex-basis:42%}}
+.rp-leg{flex:0 0 auto;display:none;padding:0 8px 4px;font-size:10.5px;line-height:13px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#rp[data-lg="1"] .rp-leg{display:block}
+#rp[data-sz="c"] .rp-leg,#rp[data-sz="c"] .rp-zr{display:none!important}
+.rp-zr{position:absolute;right:8px;bottom:22px;z-index:3;min-width:44px;min-height:40px;padding:0 10px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font-size:13px;font-weight:600;cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.18)}
+.rp-zr[hidden]{display:none}
+.rp-main .fl{cursor:pointer}
+.rp-main .fl .fr{fill:var(--line);stroke:var(--mut);stroke-width:1;vector-effect:non-scaling-stroke}
+.rp-main .fl text{fill:var(--ink);font-weight:700;text-anchor:middle;stroke:none}
+.rp-main .fl.hl .fr{fill:var(--acc);stroke:var(--acc)}.rp-main .fl.hl text{fill:var(--accfg)}
+.rp-main .zth{visibility:hidden}
+@media(min-width:700px) and (max-width:999px){
+ #app[data-rp="1"]{grid-template-columns:minmax(0,1fr);grid-template-areas:"tb" "stp" "col"}
+ #app[data-rp="1"] #pvcol{display:none}
+ #rp{height:clamp(240px,34dvh,440px)}
+ #rp[data-sz="x"]{height:max(260px,min(58dvh,calc(100dvh - 360px)))}
+ .rp-key{flex-basis:36%;max-width:280px}
+ #rp-full{display:none}
+}
+@media(max-height:500px) and (min-width:640px) and (orientation:landscape){
+ #app[data-rp="1"]{grid-template-columns:68px minmax(0,1fr);grid-template-areas:"tb tb" "stp col"}
+ #app[data-rp="1"] #pvcol{display:none}
+ #app[data-rp="1"] #col{display:grid;grid-template-columns:minmax(0,47%) minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;grid-template-areas:"rp pane" "bbar bbar"}
+ #app[data-rp="1"] #rp{grid-area:rp;height:auto;margin:var(--s2) 0 var(--s2) var(--s3);min-height:0}
+ #app[data-rp="1"] #rp[data-sz="c"]{height:48px;align-self:start}
+ #app[data-rp="1"] #pane{grid-area:pane}#app[data-rp="1"] #bbar{grid-area:bbar}
+ #rp-full,#rp-up{display:none}
+}
+/* ===== TASK-X CSS END ===== */
+/* ===== TASK-Y CSS: draw mode on phones, ft menu ===== */
+.edchips{display:none;gap:8px;padding:8px 0 0}
+.edchip{display:flex;flex:1 1 0;min-height:44px;padding:0 12px;justify-content:center;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:14px;font-weight:600;cursor:pointer;align-items:center;white-space:nowrap}
+.edchip.pri{background:var(--acc);border-color:var(--acc);color:var(--accfg)}
+.edchip[data-sel="1"]:before{content:"";width:8px;height:8px;border-radius:50%;background:var(--acc);margin-right:6px;display:inline-block}
+@media(max-width:699px){
+ #app[data-mode="draw"] .edchips{display:flex}
+ .skh{position:static;margin:0;padding:var(--s2) 0 0}
+ #app[data-mode="draw"] #edwrap{position:sticky;top:0;z-index:5}
+ .tbar{overflow:visible;flex-wrap:wrap;gap:6px}.tb{flex:1 0 44px;min-width:44px;padding:4px 0}
+ .selbar,.edact{flex-wrap:wrap;overflow:visible;row-gap:6px}
+ #ehint{max-height:none}
+}
+@media(max-height:500px) and (min-width:640px) and (orientation:landscape){
+ #app[data-mode="draw"] .edchips{display:flex}
+ #app[data-mode="draw"][data-step="2"] #sp2 .sh{display:none}
+ #app[data-mode="draw"][data-step="2"] #pane{padding:var(--s2) var(--s3) 0}
+ #app[data-mode="draw"][data-step="2"] .sk{display:block}
+ #app[data-mode="draw"][data-step="2"] .skh{position:static;margin:0;padding:0}
+ #app[data-mode="draw"][data-step="2"] #edcard{display:grid;grid-template-columns:196px minmax(0,1fr);grid-template-areas:"tools canvas";gap:var(--s3);align-items:start}
+ #app[data-mode="draw"][data-step="2"] #edcard[style*="none"]{display:none}
+ #app[data-mode="draw"][data-step="2"] #edwrap{grid-area:canvas;height:calc(100dvh - var(--tbh) - 96px);min-height:150px}
+ #app[data-mode="draw"][data-step="2"] #tbarw{grid-area:tools;overflow-y:auto;max-height:calc(100dvh - var(--tbh) - 96px);padding-right:2px}
+ #app[data-mode="draw"][data-step="2"] .tbar{display:grid;grid-template-columns:repeat(3,1fr);overflow:visible;padding-top:0}
+ #app[data-mode="draw"][data-step="2"] .tb{flex:none;min-width:0;min-height:48px}
+ #app[data-mode="draw"][data-step="2"] .selbar,#app[data-mode="draw"][data-step="2"] .edact{flex-wrap:wrap;overflow:visible}
+ #app[data-mode="draw"][data-step="2"] .drw{position:fixed;top:calc(var(--tbh) + 4px);right:0;bottom:78px;width:min(340px,52vw);z-index:35;margin:0;padding:var(--s2);background:var(--bg);border-left:1px solid var(--line);box-shadow:-8px 0 24px rgba(0,0,0,.28);overflow-y:auto;clip-path:inset(0 0 0 100%);visibility:hidden;transition:clip-path .22s ease,visibility 0s .22s;max-height:none}
+ #app[data-mode="draw"][data-step="2"] .drw.open{clip-path:inset(0);visibility:visible;transition:clip-path .22s ease,visibility 0s}
+ #app[data-mode="draw"][data-step="2"] .drwb{display:flex}
+ #app[data-mode="draw"][data-step="2"] .drwc{display:none}
+ #app[data-mode="draw"][data-step="2"] .drw.open .drwc{display:block}
+ #app[data-mode="draw"][data-step="2"] .drwb i{transform:rotate(-45deg);margin:0}
+}
+@media(prefers-reduced-motion:reduce){#app[data-mode="draw"][data-step="2"] .drw,#app[data-mode="draw"][data-step="2"] .drw.open{transition:none!important}}
+.umb{display:none;min-height:44px;min-width:56px;padding:0 12px;border:1px solid var(--line);border-radius:var(--r);background:var(--bg);color:var(--ink);font-size:var(--t-sm);font-weight:600;cursor:pointer;align-items:center;gap:6px}
+.umb:after{content:"";width:7px;height:7px;border-right:2px solid var(--mut);border-bottom:2px solid var(--mut);transform:rotate(45deg);margin-bottom:3px}
+.useg button.ftin{min-width:44px}
+#umenu button[aria-checked="true"]{font-weight:700;background:color-mix(in srgb,var(--acc) 12%,transparent)}
+#umenu{min-width:240px}
+@media(max-width:560px){#tb .useg{display:none}#tb .umb{display:inline-flex}}
+/* ===== TASK-Y CSS END ===== */
 </style>
 <script>/** @license
  *
@@ -910,13 +1022,21 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
 <header id="tb">
  <div class="brand"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18L18 4l2 2L6 20H4zM14 8l2 2"/></svg><b>Pattern Maker</b></div>
  <div class="tbr">
-  <div class="seg useg" id="useg" role="group" aria-label="Units"><button data-u="mm">mm</button><button data-u="cm">cm</button><button data-u="in">in</button></div>
+  <button type="button" class="umb" id="umb" aria-haspopup="menu" aria-expanded="false" aria-label="Units">cm</button>
+  <div class="seg useg" id="useg" role="group" aria-label="Units"><button data-u="mm">mm</button><button data-u="cm">cm</button><button data-u="in">in</button><button data-u="ft">ft</button><button data-u="ftin" class="ftin" aria-label="Feet and inches">ft in</button></div>
   <button class="ib hide-ph" id="b-theme" aria-label="Switch light or dark"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg></button>
   <button class="ib hide-ph" id="b-help" aria-label="How it works"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7M12 17v.01"/></svg></button>
   <button class="ib" id="b-menu" aria-label="More: start over, example, undo" aria-haspopup="menu" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="19" cy="12" r="1.4"/></svg></button>
   <button class="btn pri" id="b-save"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg><span>Save</span></button>
  </div>
 </header>
+<div id="umenu" class="pop" role="menu" aria-hidden="true">
+ <button role="menuitemradio" data-um="mm">Millimetres (mm)</button>
+ <button role="menuitemradio" data-um="cm">Centimetres (cm)</button>
+ <button role="menuitemradio" data-um="in">Inches (in)</button>
+ <button role="menuitemradio" data-um="ft">Feet (ft, like 3.375)</button>
+ <button role="menuitemradio" data-um="ftin">Feet and inches (3' 4 1/2")</button>
+</div>
 <div id="menu" class="pop" role="menu" aria-hidden="true">
  <button role="menuitem" data-mi="example">Load an example</button>
  <button role="menuitem" data-mi="undo">Undo last change</button>
@@ -928,6 +1048,18 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
 <nav id="stp" aria-label="Steps"><ol id="stpl"></ol><div id="crumb" class="crumb" aria-live="polite"></div></nav>
 <div id="main">
 <div id="col">
+ <div id="rp" role="region" aria-label="Reference drawing" data-sz="n">
+  <div class="rp-h" id="rp-h">
+   <div class="seg rp-seg" id="rp-seg" role="group" aria-label="Reference view"><button type="button" data-rv="flat" class="on">Flat</button><button type="button" data-rv="3d">3D</button></div>
+   <b class="rp-t" id="rp-t">Reference</b>
+   <button type="button" class="rp-b" id="rp-up" aria-label="Make the reference taller"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9l7-6 7 6M5 15l7 6 7-6"/></svg></button>
+   <button type="button" class="rp-b" id="rp-full" aria-label="Open the full-screen preview"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+   <button type="button" class="rp-b" id="rp-col" aria-label="Hide the reference" aria-expanded="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 15l7-7 7 7"/></svg></button>
+  </div>
+  <div class="rp-body" id="rp-body"><div class="rp-key" id="rp-key"></div><div class="rp-main" id="rp-main" aria-label="Flat drawing. Pinch or scroll to zoom, drag to move, double-tap to reset."></div></div>
+  <div class="rp-leg" id="rp-leg" aria-hidden="true"></div>
+  <button type="button" class="rp-zr" id="rp-zr" hidden aria-label="Reset zoom">Fit</button>
+ </div>
  <div id="pane" tabindex="-1">
   <section class="sp" id="sp1" data-sp="1" aria-label="Step 1, Make">
    <h2 class="sh" tabindex="-1">What are you making?</h2>
@@ -954,14 +1086,14 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
      <div class="pics" id="rseg"></div>
      <select id="ref" style="display:none"><option value="0">Outside</option><option value="1">Inside</option><option value="2">Mid-line</option></select>
     </div></details>
-    <div class="uline"><span>Units</span><div class="seg useg" role="group" aria-label="Units"><button data-u="mm">mm</button><button data-u="cm">cm</button><button data-u="in">in</button></div></div>
+    <div class="uline"><span>Units</span><div class="seg useg" role="group" aria-label="Units"><button data-u="mm">mm</button><button data-u="cm">cm</button><button data-u="in">in</button><button data-u="ft">ft</button><button data-u="ftin" class="ftin" aria-label="Feet and inches">ft in</button></div></div>
     <select id="unit" style="display:none"><option value="mm">mm</option><option value="cm" selected>cm</option><option value="in">inches</option><option value="ft">feet</option></select>
    </div>
    <div id="sketch" class="sk">
     <div class="skh"><div id="edcard" style="display:none">
      <div id="edwrap"><svg id="ev" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Drawing area"></svg><div id="edco"></div>
       <div class="zb"><button id="ez-o" aria-label="Zoom out">&minus;</button><button id="ez-i" aria-label="Zoom in">+</button><button id="ez-f" aria-label="Fit to view">&#8689;</button></div></div>
-     <div id="tbarw"><div id="tbar" class="tbar"></div><div id="selbar" class="selbar"></div><div id="edact" class="edact"></div><div id="ehint" class="ihint"></div></div>
+     <div id="tbarw"><div class="edchips"><button type="button" class="edchip" id="edsz" aria-controls="drw" aria-expanded="false">Size</button><button type="button" class="edchip pri" id="eddt">Details &rsaquo;</button></div><div id="tbar" class="tbar"></div><div id="selbar" class="selbar"></div><div id="edact" class="edact"></div><div id="ehint" class="ihint"></div></div>
     </div></div>
     <div class="drw" id="drw"><button class="drwb" id="drwb" aria-expanded="false"><span>Selection and overall size</span><i aria-hidden="true"></i></button>
      <div class="drwc"><div class="card" id="inspw" style="display:none"><div id="ovsz"></div><div id="insp"></div><div id="drawp"></div><div id="qfill"></div></div></div></div>
@@ -1073,7 +1205,8 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
   <section class="sg" data-g="guide"><header><span class="gi"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h7"/></svg></span><div><b>Workshop guide (PDF)</b><small>Every size, the steps and what to buy, for the bench.</small></div></header>
    <details class="so"><summary><span>Look of the guide</span></summary><div class="grid">
     <label>Style<select id="gstyle"><option value="bw">Black on white (best to print)</option><option value="bp">Blueprint (blue, for a screen)</option></select></label>
-    <label>Page size<select id="gpaper"><option>A4</option><option>A3</option><option>Letter</option></select></label></div></details>
+    <label>Page size<select id="gpaper"><option>A4</option><option>A3</option><option>Letter</option></select></label>
+    <label><input type="checkbox" id="g3d" checked> Include 3D step pages</label></div></details>
    <div class="rows" data-rows="guide"></div></section>
   <section class="sg" data-g="cad"><header><span class="gi"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18L12 4l8 14zM4 18h16M12 4v14"/></svg></span><div><b>CAD files</b><small>For a laser, plasma table or CAD program.</small></div></header>
    <div class="rows" data-rows="cad"></div></section>
@@ -1115,6 +1248,9 @@ function circ(cx,cy,r,l){P.push({t:'c',cx:cx,cy:cy,r:r,l:l||'CUT',kk:CK})}
 function txt(x,y,h,s){P.push({t:'t',x:x,y:y,h:h,s:s,l:'LABEL'})}
 function dim(x1,y1,x2,y2,off,s){P.push({t:'d',x1:x1,y1:y1,x2:x2,y2:y2,off:off,s:s})}
 function note(x,y,s){P.push({t:'n',x:x,y:y,s:s})}
+/* TASK-Y: letter badge on the flat drawing (t:'z'); zl tags the last dim line with field letters */
+function zb(x,y,L){P.push({t:'z',x:x,y:y,s:L})}
+function zlt(L){var q=P[P.length-1];if(q&&q.t==='d')q.zl=L}
 function poly(p,l){for(var i=0;i<p.length;i++){var a=p[i],b=p[(i+1)%p.length];if(Math.abs(a[0]-b[0])+Math.abs(a[1]-b[1])<1e-9)continue;ln(a[0],a[1],b[0],b[1],l)}}
 function bd(x,y,s,ed){P.push({t:'b',x:x,y:y,s:s,ed:ed})}
 function pol(r,a){return [r*Math.cos(a),r*Math.sin(a)]}
@@ -1130,7 +1266,7 @@ function cyl(d,h,eL,eR,eT,eB){
   var w=Math.PI*d,ds=Math.max(w,h)*.1;
   m3Round('Cylinder',d/2,d/2,h,48);
   rectPat(w,h,eL,eR,eT,eB);key('Flat width (pi x diameter)',fmt(w));key('Height',fmt(h));
-  dim(0,0,w,0,-(eB+ds),fmt(w)+' (\u03c0d)');dim(0,0,0,h,eL+ds,fmt(h));
+  dim(0,0,w,0,-(eB+ds),fmt(w)+' (\u03c0d)');zlt('D');dim(0,0,0,h,eL+ds,fmt(h));zlt('H');
 }
 function cone(){
   var h=v('h'),r1=v('d1')/2,r2=v('d2')/2,eA=v('eA'),eB=v('eB'),eC=v('eC'),eD=v('eD');
@@ -1155,6 +1291,8 @@ function cone(){
   var rm=(ra+rb)/2;
   p1=pol(ra+d,m);bd(p1[0],p1[1],'A');p1=pol(rb-d,m);bd(p1[0],p1[1],'B');
   bd(rm,d,'C');p1=pol(rm,th-d/rm);bd(p1[0],p1[1],'D');
+  /* TASK-Y: field letters on the flat: small arc = D1, big arc = D2, straight edge = slant (the height H seen along the slope) */
+  if(ra>0&&R1>0){p1=pol(ra,m*.5);zb(p1[0],p1[1],'D1')}p1=pol(rb,m*.5);zb(p1[0],p1[1],'D2');zb(ra+(rb-ra)*.3,0,'H');
 }
 function frus(){
   var n=Math.round(num('n')),sb=v('sb'),st=v('st'),h=v('h'),eA=v('eA'),eB=v('eB'),eC=v('eC'),eD=v('eD');
@@ -1294,7 +1432,7 @@ function frame(){
   poly([[0,0],[A,0],[A,Bv],[0,Bv]]);poly([[w,w],[A-w,w],[A-w,Bv-w],[w,Bv-w]]);
   if(mit){ln(0,0,w,w);ln(A,0,A-w,w);ln(A,Bv,A-w,Bv-w);ln(0,Bv,w,Bv-w)}
   else{ln(0,w,w,w);ln(A-w,w,A,w);ln(0,Bv-w,w,Bv-w);ln(A-w,Bv-w,A,Bv-w)}
-  dim(0,Bv,A,Bv,ds,fmt(A));dim(0,0,0,Bv,ds,fmt(Bv));
+  dim(0,Bv,A,Bv,ds,fmt(A));zlt('A');dim(0,0,0,Bv,ds,fmt(Bv));zlt('B');
   var y0=-(w+ds*3),sq=Math.abs(A-Bv)<1e-6,lenA=mit?A:A,lenB=mit?Bv:Bv-2*w;
   if(mit){trapz(0,y0,A,w,w);dim(0,y0,A,y0,-ds*.6,fmt(A+x)+' long point');dim(w,y0+w,A-w,y0+w,ds*.6,fmt(A-2*w)+' short point');note(A/2,y0+w/2,(sq?4:2)+' pieces')}
   else{poly([[0,y0],[A,y0],[A,y0+w],[0,y0+w]]);dim(0,y0,A,y0,-ds*.6,fmt(A+x));note(A/2,y0+w/2,(sq?'2 pieces':'2 pieces'))}
@@ -1410,7 +1548,7 @@ function bframe(){
   dim(L,y0,L,y1,-ds,fmt(legL)+' leg');
   if(mode===0)dim(w,yo+W,L-w,yo+W,ds*.7,fmt(rL)+' rail');else dim(0,yo+W,L,yo+W,ds*.7,fmt(rL)+' rail');
   dim(L,yo+w,L,yo+W-w,-ds,fmt(rW)+' rail');
-  BARS.push({n:'Leg',len:legL+x,qty:4,ang:''});BARS.push({n:'Rail along length',len:rL+x,qty:2*nl,ang:''});BARS.push({n:'Rail along width',len:rW+x,qty:2*nl,ang:''});
+  BARS.push({n:'Leg',len:legL+x,qty:4,ang:'',copeX:rd&&mode===1?w:0});BARS.push({n:'Rail along length',len:rL+x,qty:2*nl,ang:'',copeX:rd&&mode===0?w:0});BARS.push({n:'Rail along width',len:rW+x,qty:2*nl,ang:'',copeX:rd?w:0});
   key('Bar',barDesc(),1);key('Outside size',fmt(L)+' x '+fmt(W)+' x '+fmt(H));key('Legs',4+' x '+fmt(legL+x),1);key('Rails along length',(2*nl)+' x '+fmt(rL+x),1);key('Rails along width',(2*nl)+' x '+fmt(rW+x),1);
   key('Joint',mode===0?'Legs run full height':'Rails run full length',1);
   var nt=rd?' Round tube: grind (cope) each butt end to the curve of the tube it meets, so it sits tight before welding.':'';
@@ -1508,6 +1646,54 @@ function pyrf(){
   M3={name:'Pyramid frame',faces:faces,bars:bars,welds:welds,steps:steps};
 }
 
+
+/* ===== TASK-Z NEST BEGIN: nesting of mitred / arrow-ended pieces head to tail on one stick ===== */
+/* A piece in plan: left cut x = xL + kL*y, right cut x = xL + l0 + kR*y, y = 0..w across the bar. l0 = length of the y=0 edge.
+   Two neighbouring pieces share one saw cut when the right slope of the first equals the left slope of the next. */
+function nestCuts(b){ /* -> {w,l0,kL,kR} from a BARS entry; authoritative sizes are lo / sh (long / short edge) */
+  var m=MATS[b.m||0]||{w:10},g=b.geo||b.wg,w=(g&&g.w)||m.w||10;
+  if(g&&g.xl0!=null){var Lc=g.Lc!=null?g.Lc:Math.max(g.xl0,g.xl1,g.xr0,g.xr1)-Math.min(g.xl0,g.xl1,g.xr0,g.xr1),ex=Math.max(0,(b.len||0)-Lc);
+    return {w:w,l0:(g.xl1-g.xl0)+ex,kL:(g.xr0-g.xl0)/w,kR:(g.xr1-g.xl1)/w}}
+  var lo=b.lo!=null?b.lo:b.len,sh=b.sh!=null?b.sh:lo,d=lo-sh,t1=Math.tan((b.e1||0)*Math.PI/180),t2=Math.tan((b.e2||0)*Math.PI/180);
+  if(d>1e-6){var sm=t1+t2,f=sm>1e-9?d/(w*sm):0,kL=sm>1e-9?t1*f:d/(2*w),kR=sm>1e-9?-t2*f:-d/(2*w);return {w:w,l0:lo,kL:kL,kR:kR}}
+  if((b.e1||0)>1e-6||(b.e2||0)>1e-6){var k=t1>1e-9?t1:t2;return {w:w,l0:lo,kL:k,kR:k}}
+  return {w:w,l0:lo,kL:0,kR:0}
+}
+function nestOrient(p,allowMirror){
+  var lw=p.l0+(p.kR-p.kL)*p.w,o=[{kL:p.kL,kR:p.kR,l0:p.l0,rot:0,mir:0},{kL:p.kR,kR:p.kL,l0:lw,rot:1,mir:0}];
+  if(allowMirror){o.push({kL:-p.kL,kR:-p.kR,l0:lw,rot:0,mir:1});o.push({kL:-p.kR,kR:-p.kL,l0:p.l0,rot:1,mir:1})}
+  return o;
+}
+/* items: [{id,w,l0,kL,kR,mir,ref,len,g,b}], US = usable length between the end trims, kerf. Returns bins [{pl:[{...,x,xr}],ext}] (positions from the first usable end).
+   Best fit: each piece goes to the stick where it leaves the least room, in the turn (as is / turned end for end / flipped over) that adds least. */
+function nestPlace(bin,p,o,kerf){
+  var w=p.w,first=!bin.pl.length,xl=first?Math.max(0,-o.kL*w):bin.xr+kerf+Math.max(0,(bin.kR-o.kL)*w),xr=xl+o.l0;
+  return {xl:xl,xr:xr,ext:xr+Math.max(0,o.kR*w)};
+}
+function nestPlan(items,US,kerf){
+  var bins=[],E=1e-9,ord=items.slice().sort(function(a,b){return Math.max(b.l0,b.l0+(b.kR-b.kL)*b.w)-Math.max(a.l0,a.l0+(a.kR-a.kL)*a.w)});
+  ord.forEach(function(p){
+    var orients=nestOrient(p,p.mir),best=null;
+    bins.forEach(function(bin,bi){var bo=null;orients.forEach(function(o){var q=nestPlace(bin,p,o,kerf);if(q.ext<=US+E&&(!bo||q.ext<bo.q.ext-E))bo={bi:bi,o:o,q:q}});
+      if(bo&&(!best||bo.q.ext>best.q.ext+E))best=bo});
+    if(!best){var nb={pl:[],xr:0,kR:0,ext:0};bins.push(nb);orients.forEach(function(o){var q=nestPlace(nb,p,o,kerf);if(!best||q.ext<best.q.ext-E)best={bi:bins.length-1,o:o,q:q}});if(best.q.ext>US+E)nb.bad=true}
+    var bin=bins[best.bi],o=best.o,q=best.q;
+    bin.pl.push({id:p.id,ref:p.ref,w:p.w,x:q.xl,xr:q.xr,kL:o.kL,kR:o.kR,l0:o.l0,rot:o.rot,mir:o.mir,len:p.len,g:p.g,b:p.b});
+    bin.xr=q.xr;bin.kR=o.kR;bin.ext=q.ext});
+  bins.forEach(function(b){b.u=b.ext});
+  return bins;
+}
+/* the old way, for comparison: every piece takes its long edge plus a cut, in a straight row */
+function nestNaive(items,US,kerf){
+  var bins=[],ord=items.slice().sort(function(a,b){return b.len-a.len});
+  ord.forEach(function(p){var ok=false;for(var s=0;s<bins.length&&!ok;s++){var b=bins[s],need=b.u+(b.n?kerf:0)+p.len;if(need<=US+1e-9){b.u=need;b.n++;ok=true}}if(!ok)bins.push({u:p.len,n:1})});
+  return bins.length;
+}
+function nestStats(bins,SL,trim){
+  var used=0;bins.forEach(function(b){b.pl.forEach(function(p){used+=p.l0+(p.kR-p.kL)*p.w/2});b.off=SL-trim-b.ext});
+  return {n:bins.length,used:used,waste:bins.length*SL-used};
+}
+/* ===== TASK-Z NEST END ===== */
 function matBar(){
   var R=$('bres'),V=$('bviz');LM=null;
   if(!BARS.length||!PL.length){R.innerHTML='';V.innerHTML='';return}
@@ -1516,27 +1702,34 @@ function matBar(){
   if(SL<=0){R.textContent='Enter the bar length.';V.innerHTML='';return}
   var us=SL-2*trim,groups={},order=[],tot=0,bad=null;
   PL.forEach(function(g){var m=g.m||0;if(!groups[m]){groups[m]={m:m,items:[],tot:0};order.push(m)}
-    g.items.forEach(function(b){for(var c=0;c<b.qty*Q;c++){groups[m].items.push({len:b.len,g:g});groups[m].tot+=b.len;tot+=b.len;if(b.len>us+1e-9&&!bad)bad=b}})});
+    g.items.forEach(function(b){for(var c=0;c<b.qty*Q;c++){groups[m].items.push({len:b.len,g:g,b:b});groups[m].tot+=b.len;tot+=b.len;if(b.len>us+1e-9&&!bad)bad=b}})});
   if(bad){R.innerHTML='<div style="color:var(--acc)"><b>Does not fit:</b> a piece is '+fmt(bad.len)+' '+un+' long but the bar gives only '+fmt(us)+' '+un+' after the end trims. Use a longer bar.</div>';V.innerHTML='';return}
   var den=parseFloat($('bden').value)||0,pr=parseFloat($('bpr').value)||0,h='',v2='',allN=0,GR=[],cl=['.18','.3'];
   h+='<div><b>'+Q+' item'+(Q>1?'s':'')+' need:</b> '+PL.slice(0,14).map(function(g){return '<b>'+g.id+'</b> '+g.qty*Q+' \u00d7 '+fmt(g.len)+' '+un}).join(' \u00b7 ')+(PL.length>14?' \u00b7 and '+(PL.length-14)+' more kinds':'')+'</div>';
+  var NS={n:0,naive:0,used:0,waste:0};
   order.forEach(function(m){
-    var G=groups[m],items=G.items.sort(function(a,b){return b.len-a.len}),bins=[];
-    items.forEach(function(it){var ok=false;for(var s=0;s<bins.length&&!ok;s++){var b=bins[s],need=b.u+(b.pl.length?kerf:0)+it.len;if(need<=us+1e-9){b.u=need;b.pl.push(it);ok=true}}if(!ok)bins.push({u:it.len,pl:[it]})});
-    var n=bins.length,A=MATS[m].area,kgm=A*den/1000,buyM=n*SL/1000;allN+=n;
-    h+='<div class="big"><b>Buy: '+n+' bar'+(n>1?'s':'')+' of '+fmt(SL)+' '+un+'</b>'+(order.length>1?' of <b>'+esc(MATS[m].desc)+'</b>':'')+' \u00b7 '+Math.round(G.tot/(n*SL)*100)+'% used</div>';
-    h+='<div>Total bought: '+fmt(n*SL)+' '+un+(kgm>0?' \u00b7 '+(buyM*kgm).toFixed(1)+' kg (pieces '+(G.tot/1000*kgm).toFixed(1)+' kg)':'')+' \u00b7 offcuts '+fmt(n*SL-G.tot)+' '+un+(pr&&order.length===1?' \u00b7 cost <b>'+Math.round(pr*n*100)/100+'</b>':'')+'</div>';
-    GR.push({m:m,desc:MATS[m].desc,n:n,bins:bins,tot:G.tot});
-    if(order.length>1)v2+='<div class="shn"><b>'+esc(MATS[m].desc)+'</b></div>';
+    var G=groups[m],mat=MATS[m],den2=den,allowMir=!mat.prof;
+    var ni=G.items.map(function(it){var c=nestCuts(it.b);return {id:it.g.id,w:c.w,l0:c.l0,kL:c.kL,kR:c.kR,mir:allowMir,len:it.len,g:it.g,b:it.b}});
+    var bins=nestPlan(ni,us,kerf),naive=nestNaive(ni,us,kerf),st=nestStats(bins,SL,trim);
+    var n=bins.length,A=mat.area,kgm=A*den/1000,buyM=n*SL/1000;allN+=n;NS.n+=n;NS.naive+=naive;NS.used+=st.used;NS.waste+=st.waste;
+    h+='<div class="big"><b>Buy: '+n+' bar'+(n>1?'s':'')+' of '+fmt(SL)+' '+un+'</b>'+(order.length>1?' of <b>'+esc(mat.desc)+'</b>':'')+' \u00b7 '+Math.round(st.used/(n*SL)*100)+'% used</div>';
+    h+='<div>Total bought: '+fmt(n*SL)+' '+un+(kgm>0?' \u00b7 '+(buyM*kgm).toFixed(1)+' kg (pieces '+(st.used/1000*kgm).toFixed(1)+' kg)':'')+' \u00b7 waste '+fmt(st.waste)+' '+un+' (offcuts, saw cuts, angled ends)'+(pr&&order.length===1?' \u00b7 cost <b>'+Math.round(pr*n*100)/100+'</b>':'')+'</div>';
+    if(naive>n)h+='<div class="mut">Mitred and arrow ends are cut head to tail (one saw cut shared by two pieces, long point against short point): '+(naive-n)+' bar'+(naive-n>1?'s':'')+' fewer than cutting each piece on its own ('+naive+').</div>';
+    GR.push({m:m,desc:mat.desc,n:n,bins:bins,tot:G.tot,used:st.used,waste:st.waste,naive:naive});
+    if(order.length>1)v2+='<div class="shn"><b>'+esc(mat.desc)+'</b></div>';
     bins.slice(0,12).forEach(function(b,bi){
-      var x=trim,body='';b.pl.forEach(function(p,i){var col=colorOn()?PAL[p.g.ci]:'var(--acc)';
-        body+='<rect x="'+f4(x)+'" y="2" width="'+f4(p.len)+'" height="26" fill="'+col+'" fill-opacity="'+(colorOn()?'.45':cl[i%2])+'" stroke="var(--mut)" stroke-width="0.8" vector-effect="non-scaling-stroke"/>';
-        if(p.len>SL*.04)body+='<text x="'+f4(x+p.len/2)+'" y="19" font-size="'+f4(SL*.024)+'" text-anchor="middle" fill="var(--ink)" font-weight="700">'+p.g.id+'</text>';x+=p.len+kerf});
-      v2+='<div class="shn">Bar '+(bi+1)+' of '+n+' \u00b7 '+b.pl.length+' pieces \u00b7 '+Math.round(b.u/SL*100)+'% used</div><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+f4(SL)+' 30" style="max-height:60px"><rect x="0" y="0" width="'+f4(SL)+'" height="30" fill="none" stroke="var(--mut)" stroke-width="1.2" vector-effect="non-scaling-stroke"/>'+body+'</svg>'});
+      var sc=1000/SL,H0=26,body='';
+      b.pl.forEach(function(p,i){var col=colorOn()?PAL[p.g.ci]:'var(--acc)',x0=(trim+p.x)*sc,x1=(trim+p.xr)*sc,l0=p.kL*H0,l1=p.kR*H0,lim=Math.max(-l0,-l1,l0,l1,0);
+        var lean=Math.min(1,6/(Math.abs(l0)+Math.abs(l1)+1e-9)),L0=l0*lean,L1=l1*lean;
+        var pts=[[x0,2],[x1,2],[x1+L1,2+H0],[x0+L0,2+H0]].map(function(q){return f4(q[0])+','+f4(q[1])}).join(' ');
+        body+='<polygon points="'+pts+'" fill="'+col+'" fill-opacity="'+(colorOn()?'.45':cl[i%2])+'" stroke="var(--mut)" stroke-width="0.8" vector-effect="non-scaling-stroke"/>';
+        var lb=p.g.id+(p.rot?'\u21bb':'');if((x1-x0)>14)body+='<text x="'+f4((x0+x1)/2+(L0+L1)/4)+'" y="19" font-size="11" text-anchor="middle" fill="var(--ink)" font-weight="700">'+esc(lb)+'</text>'});
+      v2+='<div class="shn">Bar '+(bi+1)+' of '+n+' \u00b7 '+b.pl.length+' pieces \u00b7 offcut '+fmt(Math.max(0,b.off))+' '+un+'</div><svg xmlns="http://www.w3.org/2000/svg" viewBox="-4 0 1010 30" width="100%" style="max-height:44px" preserveAspectRatio="none"><rect x="0" y="0" width="1000" height="30" fill="none" stroke="var(--mut)" stroke-width="1.2" vector-effect="non-scaling-stroke"/>'+body+'</svg>'});
     if(n>12)v2+='<div class="shn">+ '+(n-12)+' more bars</div>';
   });
+  if(NS.n>0)h+='<div class="mut">Cutting plan below: every bar with its pieces and the offcut. Angled cuts are drawn leaning more than they really do. Total waste '+fmt(NS.waste)+' '+un+', '+Math.round(NS.waste/(NS.n*SL)*100)+'% of what you buy.</div>';
   R.innerHTML=h;V.innerHTML=v2;
-  LM={bar:true,SL:SL,trim:trim,kerf:kerf,n:allN,groups:GR,lines:h.split('</div>').map(function(x){return x.replace(/<[^>]+>/g,'').trim()}).filter(Boolean)};
+  LM={bar:true,SL:SL,trim:trim,kerf:kerf,n:allN,groups:GR,naive:NS.naive,used:NS.used,waste:NS.waste,lines:h.split('</div>').map(function(x){return x.replace(/<[^>]+>/g,'').trim()}).filter(Boolean)};
 }
 /* ===== Draw engine: geometry (pure functions) ===== */
 var TAU=Math.PI*2;
@@ -2316,7 +2509,9 @@ function drawb(){
     var Lc=r.L;tot+=0;
     if(r.ring){
       it=addBar({n:'Ring bar',k:r.key,len:Lc+x,ang:'',e1:0,e2:0,sec:null,Ld:Lc,sig:'R'+r2(Lc)+'/'+sec.map(function(s){return s.t+r2(s.r||s.len)}).join(','),lo:Lc+x,sh:Lc+x,desc:'roll to a ring, join with one weld'});
-      (function(){var rr=Math.min.apply(null,sec.filter(function(q){return q.t==='R'}).map(function(q){return q.r}).concat([1e9]));if(rr<1e9){var Ri2=Math.max(rr-w/2,0);it.curve=curveObj(MATS[0],360,Ri2,rr,rr+w/2,Lc,true)}})();
+      (function(){var rr=Math.min.apply(null,sec.filter(function(q){return q.t==='R'}).map(function(q){return q.r}).concat([1e9])),hasS=sec.some(function(q){return q.t!=='R'});
+        if(hasS){it.bends=drawBends(r,null,Lc);it.ringBends=true}   /* a ring with straight parts (slot, stadium): bend each arc, weld the seam */
+        else if(rr<1e9){var Ri2=Math.max(rr-w/2,0);it.curve=curveObj(MATS[0],360,Ri2,rr,rr+w/2,Lc,true)}})();
     }else if(straight){
       var Ll=Lc-I0.lL-I1.lL,Lr=Lc-I0.lR-I1.lR,lo=Math.max(Ll,Lr),sh=Math.min(Ll,Lr),eff=Lc-I0.lC-I1.lC,cuts=[I0.cut,I1.cut].sort();
       it=addBar({n:'Bar',k:r.key,len:lo+x,ang:cuts[0]||cuts[1]?(+cuts[0].toFixed(1)+'/'+ +cuts[1].toFixed(1)):'',e1:I0.cut,e2:I1.cut,lo:lo+x,sh:sh+x,Lc:eff,
@@ -2700,7 +2895,7 @@ function slatId3(b){if(!SLAT||!b||!b.slatNo||SLAT.items.length>24)return null;re
 /* ---- slats / spokes ---- */
 function fillApply(loops,centre,wFrame){
   var nP0=P.length;try{return fillApply0(loops,centre,wFrame)}finally{FPV=P.slice(nP0).filter(function(p){return p.t==='f'}).map(function(p){return p.pts.map(function(q){return [q[0],q[1]]})})}}
-var FPV=[];
+var FPV=[],SKX=[];
 function fillApply0(loops,centre,wFrame){
   var ft=fillOn(),mi=fillMat(),M=MATS[mi],sw=M.w,un=$('unit').value,x=v('ex'),keys=[],out={};
   if(sw<=0||!loops.length)return null;
@@ -2735,7 +2930,8 @@ function fillApply0(loops,centre,wFrame){
   }else if(ft===2){
     var n=Math.max(2,Math.min(96,Math.round(num('fn')))),a0=num('fs')*Math.PI/180,hub=v('fh'),rh=Math.max(hub/2,0),pieces2=0,k2;
     if(hub>3*sw-.01){
-      var Dc=hub-sw;addBar({n:'Hub ring',k:'hub',len:Math.PI*Dc+x,ang:'',e1:0,e2:0,lo:Math.PI*Dc+x,sh:Math.PI*Dc+x,m:mi,Ld:Math.PI*Dc,sig:'H'+r2(Dc),sec:[{t:'R',len:Math.PI*Dc,r:Dc/2,ang:360}]});
+      var Dc=hub-sw,hubB=addBar({n:'Hub ring',k:'hub',len:Math.PI*Dc+x,ang:'',e1:0,e2:0,lo:Math.PI*Dc+x,sh:Math.PI*Dc+x,m:mi,Ld:Math.PI*Dc,sig:'H'+r2(Dc),sec:[{t:'R',len:Math.PI*Dc,r:Dc/2,ang:360}]});
+      hubB.curve=curveObj(MATS[mi]||MATS[0],360,Math.max(Dc/2-sw/2,0),Dc/2,Dc/2+sw/2,Math.PI*Dc,true);
       var hrp={closed:true,pts:[[centre[0]+Dc/2,centre[1],1],[centre[0]-Dc/2,centre[1],1]]};CK='hub';emitPath(offPath(hrp,sw/2));emitPath(offPath(hrp,-sw/2));CK=null;P.push({t:'g',x:centre[0],y:centre[1],k:'hub'});
     }else rh=0;
     SLAT={kind:'spokes',N:n,n:n,sw:sw,a0:num('fs'),centre:[centre[0],centre[1]],hub:hub,rh:rh,items:[],showSel:$('f_fsd')?sel('fsd'):0,x:x};
@@ -2811,7 +3007,7 @@ function structSig(){return JSON.stringify(ED.paths.map(function(p){return [p.pt
 function selAfterUndo(sg){if(sg!==structSig())ED.ms={n:{},s:{}};selDerive()}
 function edSave(){try{localStorage.setItem('pm_draw_v2',JSON.stringify({paths:ED.paths,id:ED.id}))}catch(e){}}
 function edLoad(){try{var s=JSON.parse(localStorage.getItem('pm_draw_v2')||'null');if(s&&s.paths&&s.paths.length){ED.paths=s.paths;ED.id=s.id||100;return true}}catch(e){}return false}
-var RQ=0;function rq(){if(RQ)return;RQ=requestAnimationFrame(function(){RQ=0;try{FPV=[];render();edRender()}catch(e){}})}
+var RQ=0;function rq(){if(RQ)return;RQ=requestAnimationFrame(function(){RQ=0;try{FPV=[];render();if((SKX.length>0)!==!!ED.sdimShown){ED.sdimShown=SKX.length>0;toolUI()}edRender()}catch(e){}})}
 function edChanged(nohist){
   ED.paths.forEach(function(p){if(p.par&&p.free)delete p.par});
   edSave();edRender();edInsp();drawParam();if(MODE==='draw')rq();
@@ -2886,6 +3082,7 @@ function edRender(){
     h+='<path d="'+d+'" class="cl'+(on?' on':'')+'" style="stroke-width:'+f4((on?2.4:1.6)*px)+'"/>';
   });
   FPV.forEach(function(pl){h+='<polygon points="'+pl.map(function(q){return f4(q[0])+','+f4(-q[1])}).join(' ')+'" class="fpv"/>'});
+  if(MODE==='draw'&&ED.sdim!==false&&SKX.length)SKX.forEach(function(p){h+=xSvg(p,0,0)}); /* slat / spoke size chains on the sketch */
   // selected segment
   if(ED.sel&&ED.sel.k==='s'&&ED.paths[ED.sel.p]){var sp=ED.paths[ED.sel.p],ss=segsOf(sp)[ED.sel.i];if(ss){var q={closed:false,pts:[[ss.p[0],ss.p[1],ss.b],[ss.q[0],ss.q[1],0]]};h+='<path d="'+pd(q)+'" class="cl sg" style="stroke-width:'+f4(4*px)+'"/>'}}
   // dims on segments
@@ -3059,6 +3256,7 @@ function toolUI(){
   ac.innerHTML='<button class="mini" id="a-undo" title="Undo">&#8630; Undo</button><button class="mini" id="a-redo" title="Redo">Redo &#8631;</button>'+
    '<select id="a-grid" class="mini" aria-label="Snap grid">'+gridOpts()+'</select>'+
    '<button class="mini'+(ED.snap?' on':'')+'" id="a-snap">Snap</button><button class="mini'+(ED.ang?' on':'')+'" id="a-ang">Angles</button><button class="mini'+(ED.auto?' on':'')+'" id="a-auto">Auto-shape</button>'+
+   (SKX.length?'<button class="mini'+(ED.sdim!==false?' on':'')+'" id="a-sdim" aria-pressed="'+(ED.sdim!==false)+'">Slat / spoke sizes</button>':'')+
    (ED.tool==='poly'?'<label class="mini nb">Sides <input id="a-n" type="number" min="3" max="48" value="'+ED.n+'" inputmode="numeric"></label>':'')+
    (ED.tool==='star'?'<label class="mini nb">Points <input id="a-sn" type="number" min="3" max="16" value="'+ED.sn+'" inputmode="numeric"></label><label class="mini nb">Inner ratio <input id="a-sr" type="number" min="0.1" max="0.9" step="0.02" value="'+ED.sr+'" inputmode="decimal"></label>':'')+
    '<button class="mini" id="a-fit">Fit</button><button class="mini" id="a-clr">Clear</button>'+
@@ -3066,7 +3264,7 @@ function toolUI(){
   $('a-grid').value=ED.gridSel;
   $('a-undo').onclick=undo;$('a-redo').onclick=redo;
   $('a-grid').onchange=function(){ED.gridSel=$('a-grid').value;edRender()};
-  $('a-snap').onclick=function(){ED.snap=!ED.snap;toolUI()};$('a-ang').onclick=function(){ED.ang=!ED.ang;toolUI()};$('a-auto').onclick=function(){ED.auto=!ED.auto;toolUI()};
+  $('a-snap').onclick=function(){ED.snap=!ED.snap;toolUI()};$('a-ang').onclick=function(){ED.ang=!ED.ang;toolUI()};$('a-auto').onclick=function(){ED.auto=!ED.auto;toolUI()};if($('a-sdim'))$('a-sdim').onclick=function(){ED.sdim=ED.sdim===false;toolUI();edRender()};
   if($('a-sn'))$('a-sn').onchange=function(){ED.sn=Math.max(3,Math.min(16,Math.round(+$('a-sn').value)||5))};if($('a-sr'))$('a-sr').onchange=function(){ED.sr=Math.max(.1,Math.min(.9,+$('a-sr').value||.382))};
   if($('a-n'))$('a-n').onchange=function(){ED.n=Math.max(3,Math.min(48,Math.round(+$('a-n').value)||6))};
   $('a-fit').onclick=function(){fitView();edRender()};
@@ -3697,6 +3895,17 @@ function unfoldChain(faces){
   return out;
 }
 function edgeLens(p){return p.map(function(q,i){var r=p[(i+1)%p.length];return Math.hypot(r[0]-q[0],r[1]-q[1])})}
+/* TASK-Y: which field letters belong to edge k of a part (box: B1/B2 bottom, T1/T2 top; pyramid: S1 bottom, S2 top; H on an upright side) */
+function bxZ(kind,c,f,k,len,sp){
+  var ids=(c.strip?[f]:c.faces).map(function(q){return q.idx}),ev=ids.some(function(x){return x%2===0}),od=ids.some(function(x){return x%2===1}),pick=function(a,b){return (ev?a:'')+(ev&&od?' ':'')+(od?b:'')},H=sp.H;
+  if(c.kind==='wall'){
+    if(kind==='box'){if(k===0)return pick('B1','B2');if(k===2)return pick('T1','T2');if(k===3&&Math.abs(len-H)<.01&&Math.abs(sp.B[0][0]-sp.T[0][0])<.01&&Math.abs(sp.B[0][1]-sp.T[0][1])<.01)return 'H'}
+    else if(f.p2.length===4){if(k===0)return 'S1';if(k===2)return 'S2';if(k===3&&Math.abs(len-H)<.01&&Math.abs(sp.B[0][0]-sp.T[0][0])<.01)return 'H'}else if(k===0)return 'S1'
+  }else if(c.kind==='base'&&kind==='box')return k===0?'B1':k===1?'B2':'';
+  else if(c.kind==='lid'&&kind==='box')return k===0?'T1':k===1?'T2':'';
+  else if(c.kind==='base')return k===0?'S1':'';
+  return '';
+}
 function bxRun(kind,sp,ex,o){
   var m=bxModel(sp),un=$('unit').value,t=sp.t,n=m.n,i,j,style=sp.style,F=function(mm){return fmt(mm)+' '+un};
   m.faces.forEach(function(f){f.p2=flatFace(f)});
@@ -3720,9 +3929,14 @@ function bxRun(kind,sp,ex,o){
   /* pieces to place */
   var pieces=[];
   cls.forEach(function(c){
-    if(c.strip){var ps=unfoldChain(c.faces);pieces.push({c:c,lab:c.L,polys:ps.map(function(p,k){return {p:p,f:c.faces[k],fold:true}}),first:true})}
+    if(c.strip){var ps=unfoldChain(c.faces);pieces.push({c:c,lab:c.L,polys:ps.map(function(p,k){
+      /* TASK-Z F: the bent strip gets per-edge extra metal on every FREE edge (top, bottom, the two ends); the fold lines between walls stay at the true size */
+      var f=c.faces[k],ls=edgeLens(p),xl=f.edges.map(function(e,j){if(e.kind==='bend')return null;var role=e.k==='b'?'bot':e.k==='t'?'top':'seam';
+        return xeAdd(c.L+(k+1)+':'+j,role,c.L+(k+1)+' '+c.name.replace(/ \(.*$/,'')+': '+XN[role]+(role==='seam'?(e.k==='l'?' (left end)':' (right end)'):''),ls[j])});
+      c.xeAll=(c.xeAll||[]).concat(xl.filter(Boolean));
+      return {p:p,f:f,fold:true,xe:xl,mg:xl.map(function(e){return e?e.v:0})}}),first:true})}
     else c.faces.forEach(function(f,q){pieces.push({c:c,lab:f.id,polys:[{p:f.p2,f:f}],first:q===0})})});
-  pieces.forEach(function(pc){if(pc.c.mg&&pc.c.mg.some(function(x){return x>1e-9}))pc.polys.forEach(function(q){q.out=xeOff(q.p,pc.c.mg)})});
+  pieces.forEach(function(pc){pc.polys.forEach(function(q){var mg=q.mg||pc.c.mg;if(mg&&mg.some(function(x){return x>1e-9}))q.out=xeOff(q.p,mg)})});
   var allP=[];pieces.forEach(function(pc){var xs=[],ys=[];pc.polys.forEach(function(q){(q.out||q.p).forEach(function(r){xs.push(r[0]);ys.push(r[1])})});
     pc.x0=Math.min.apply(null,xs);pc.y0=Math.min.apply(null,ys);pc.w=Math.max.apply(null,xs)-pc.x0;pc.h=Math.max.apply(null,ys)-pc.y0;pc.ar=pc.w*pc.h});
   var mx=Math.max.apply(null,pieces.map(function(p){return Math.max(p.w,p.h)})),ds=mx*.05,gap=ds*7,sumA=0,minD=1e18;
@@ -3735,8 +3949,8 @@ function bxRun(kind,sp,ex,o){
     var i0=P.length,X=function(q){return [q[0]+pc.ox,q[1]+pc.oy]},cx=0,cy=0,cnt=0;
     pc.polys.forEach(function(pl,pk){
       var p=pl.p.map(X),f=pl.f,en=p.length;
-      var out=pl.out?pl.out.map(X):p,mgA=pc.c.mg,mgj=function(k){return mgA&&mgA[k]>0?mgA[k]:0};
-      for(j=0;j<en;j++){var a=p[j],b=p[(j+1)%en],e=f.edges[j],fold=pc.c.strip&&e&&e.kind==='bend',ek=pc.c.xe?pc.c.xe[j].key:null;
+      var out=pl.out?pl.out.map(X):p,XA=pl.xe||pc.c.xe,mgA=pl.mg||pc.c.mg,mgj=function(k){return mgA&&mgA[k]>0?mgA[k]:0};
+      for(j=0;j<en;j++){var a=p[j],b=p[(j+1)%en],e=f.edges[j],fold=pc.c.strip&&e&&e.kind==='bend',ek=XA&&XA[j]?XA[j].key:null;
         if(fold&&e.k==='l')continue;
         if(fold)ln(a[0],a[1],b[0],b[1],'NET');
         else if(mgj(j)>0){lnE(out[j][0],out[j][1],out[(j+1)%en][0],out[(j+1)%en][1],'CUT',ek);lnE(a[0],a[1],b[0],b[1],'NET',ek)}
@@ -3744,12 +3958,12 @@ function bxRun(kind,sp,ex,o){
         var bv=e&&e.bev||0;
         if(bv>.05&&(e.kind==='mitre'||e.kind==='butt'||(pc.first&&pk===0&&e.kind==='level'))){var L=Math.hypot(b[0]-a[0],b[1]-a[1])||1,ux=(b[0]-a[0])/L,uy=(b[1]-a[1])/L,sg=e.kind==='level'?-1:1,dd=e.kind==='level'?1.3:1.1,dn=ds*dd+(sg>0?mgj(j):0);
           note((a[0]+b[0])/2+sg*uy*dn,(a[1]+b[1])/2-sg*ux*dn,a1(bv))}}
-      if(pc.first&&pk===0&&pc.c.xe){var sgn=area2(p)>0?1:-1,bdist=Math.min(ds*.75,Math.max(pc.w,pc.h)*.12);
-        pc.c.xe.forEach(function(xe,j){var a=p[j],b=p[(j+1)%en],L=Math.hypot(b[0]-a[0],b[1]-a[1]);if(L<1e-9)return;var ux=(b[0]-a[0])/L,uy=(b[1]-a[1])/L;
+      if(XA&&(pl.xe||(pc.first&&pk===0))){var sgn=area2(p)>0?1:-1,bdist=Math.min(ds*.75,Math.max(pc.w,pc.h)*.12);
+        XA.forEach(function(xe,j){if(!xe)return;var a=p[j],b=p[(j+1)%en],L=Math.hypot(b[0]-a[0],b[1]-a[1]);if(L<1e-9)return;var ux=(b[0]-a[0])/L,uy=(b[1]-a[1])/L;
           bd(a[0]+(b[0]-a[0])*.3-sgn*uy*bdist,a[1]+(b[1]-a[1])*.3+sgn*ux*bdist,xe.L,xe.key)})}
       if(pk===0||!pc.c.strip){p.forEach(function(q){cx+=q[0];cy+=q[1];cnt++})}
       if(pc.first){
-        var lens=edgeLens(p),dm=function(k,tx){var a=p[k],b=p[(k+1)%en];if(lens[k]>1e-6)dim(a[0],a[1],b[0],b[1],-(ds*.95+mgj(k)),tx||fmt(lens[k]))};
+        var lens=edgeLens(p),dm=function(k,tx){var a=p[k],b=p[(k+1)%en];if(lens[k]>1e-6){dim(a[0],a[1],b[0],b[1],-(ds*.95+mgj(k)),tx||fmt(lens[k]));if(!(pk>0))zlt(bxZ(kind,pc.c,f,k,lens[k],sp))}};
         if(pc.c.kind==='wall'){if(pc.c.strip){dm(0);if(pk===0){dm(en===4?3:en-1);if(en===4)dm(2)}}else if(en===4){dm(0);dm(2);dm(3)}else{dm(0);dm(en-1)}}
         else{dm(0);if(en===4)dm(1);else{note((p[0][0]+p[1][0])/2,(p[0][1]+p[1][1])/2-ds*3.6,en+' sides')}}}
     });
@@ -3777,7 +3991,20 @@ function bxRun(kind,sp,ex,o){
   if(mxl>.05)key('Top/bottom edge bevel',a1(mxl),1);
   if(o&&o.extra)o.extra(m,key,F);
   key('Parts',cls.reduce(function(s,c){return s+c.qty},0),1);
-  PTAB=cls.map(function(c){var f=c.faces[0],bx=pieces.filter(function(pc){return pc.c===c})[0];var xs_=c.xe?c.xe.filter(function(e){return e.v>1e-9}).map(function(e){return e.L+' +'+fmt(e.v)}).join(' '):'';return [c.L+(c.qty>1?' x'+c.qty:'')+' '+c.name+(xs_?' (extra '+xs_+')':''),fmt(bx.w)+' x '+fmt(bx.h)]});
+  /* TASK-Z F: lid gap and lid outline; joint / seam table */
+  var lidC=cls.filter(function(c){return c.kind==='lid'})[0];
+  if(lidC&&sp.lid===2){var lp=lidC.faces[0].p2,lxs=lp.map(function(q){return q[0]}),lys=lp.map(function(q){return q[1]});
+    key('Lid gap all round (field)',F(sp.clr),1);key('Lid sits inside, flush with the top',F(t)+' metal against the walls + '+F(sp.clr)+' gap = '+F(t+sp.clr)+' each side',1);
+    key('Lid size (inside variant)',fmt(Math.max.apply(null,lxs)-Math.min.apply(null,lxs))+' x '+fmt(Math.max.apply(null,lys)-Math.min.apply(null,lys)),1)}
+  var JT=[],nw=walls.length;
+  walls.forEach(function(f,k){var g=walls[(k+1)%nw],er=f.edges.filter(function(e){return e.k==='r'})[0],el=g.edges.filter(function(e){return e.k==='l'})[0];if(!er||!el||(nw<2))return;
+    var fold=er.kind==='bend',kd=fold?'Fold (no weld)':style===1?(er.kind==='butt'?'Short wall butts against the long wall: fillet weld inside':el.kind==='butt'?'Long wall edge covers the short wall end: fillet weld inside':'Square edge, weld'):'Mitre weld (V-groove)';
+    JT.push({n:JT.length+1,a:f.id,ea:'right',b:g.id,eb:'left',kind:kd,fold:fold,weld:!fold,bevA:er.bev||0,bevB:el.bev||0,theta:er.theta!=null?er.theta:null,bend:er.bendAng!=null?er.bendAng:null})});
+  if(sp.bp)JT.push({n:JT.length+1,a:'walls',ea:'bottom edges',b:'Bottom plate',eb:'all round',kind:'Fillet weld round the plate',fold:false,weld:true,bevA:mxl,bevB:0,theta:null,bend:null});
+  if(sp.lid===1&&lidC)JT.push({n:JT.length+1,a:'walls',ea:'top edges',b:lidC.L,eb:'all round',kind:'Lid on top: tack or loose',fold:false,weld:false,bevA:mxl,bevB:0,theta:null,bend:null});
+  BOXINFO.joints=JT;
+  if(JT.length)key('Joints (see the joint table)',JT.filter(function(q){return q.weld}).length+' weld'+(JT.filter(function(q){return q.weld}).length==1?'':'s')+(JT.some(function(q){return q.fold})?', '+JT.filter(function(q){return q.fold}).length+' fold'+(JT.filter(function(q){return q.fold}).length==1?'':'s'):''),1);
+  PTAB=cls.map(function(c){var f=c.faces[0],bx=pieces.filter(function(pc){return pc.c===c})[0];var xs_=(c.xe||c.xeAll)?(c.xe||c.xeAll).filter(function(e){return e.v>1e-9}).map(function(e){return e.L+' +'+fmt(e.v)}).join(' '):'';return [c.L+(c.qty>1?' x'+c.qty:'')+' '+c.name+(xs_?' (extra '+xs_+')':''),fmt(bx.w)+' x '+fmt(bx.h)]});
   /* 3D export */
   var M3f=[],ids=[],wallIds=[],baseIds=[],lidIds=[];
   m.faces.forEach(function(f){var lab=f.kind==='wall'?(kind==='pyr'?'Face ':'Wall ')+(f.idx+1):f.kind==='base'?'Bottom plate':'Lid';
@@ -3826,8 +4053,11 @@ function bxRun(kind,sp,ex,o){
   /* on-screen table + steps */
   var td='padding:5px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top',h='<div style="overflow-x:auto;margin-top:12px"><b>Parts</b><table style="width:100%;border-collapse:collapse;font-size:14px"><tr><th style="'+td+'">Part</th><th style="'+td+'">How many</th><th style="'+td+'">Flat size</th><th style="'+td+'">Edge bevels</th><th style="'+td+'">Extra metal</th></tr>';
   cls.forEach(function(c){var pc=pieces.filter(function(q){return q.c===c})[0],f=c.faces[0],bv={};f.edges.forEach(function(e){if(e.bev>.05)bv[(e.kind==='level'?'top/bottom ':e.kind==='butt'?'end ':'corner ')+a1(e.bev)]=1});
-    h+='<tr><td style="'+td+'"><b>'+c.L+'</b> '+esc(c.name)+'</td><td style="'+td+'">'+c.qty+'</td><td style="'+td+'">'+fmt(pc.w)+' x '+fmt(pc.h)+' '+un+'</td><td style="'+td+'">'+(Object.keys(bv).join(', ')||'square cuts')+'</td><td style="'+td+'">'+(c.xe&&c.xe.some(function(e){return e.v>1e-9})?c.xe.filter(function(e){return e.v>1e-9}).map(function(e){return e.L+' +'+fmt(e.v)}).join(', ')+' '+un:'none')+'</td></tr>'});
+    h+='<tr><td style="'+td+'"><b>'+c.L+'</b> '+esc(c.name)+'</td><td style="'+td+'">'+c.qty+'</td><td style="'+td+'">'+fmt(pc.w)+' x '+fmt(pc.h)+' '+un+'</td><td style="'+td+'">'+(Object.keys(bv).join(', ')||'square cuts')+'</td><td style="'+td+'">'+((c.xe||c.xeAll)&&(c.xe||c.xeAll).some(function(e){return e.v>1e-9})?(c.xe||c.xeAll).filter(function(e){return e.v>1e-9}).map(function(e){return e.L+' +'+fmt(e.v)}).join(', ')+' '+un:'none')+'</td></tr>'});
   h+='</table></div>';
+  if(JT.length){h+='<div style="overflow-x:auto;margin-top:12px"><b>Joint / seam table</b> <span class="mut">which edge goes against which</span><table style="width:100%;border-collapse:collapse;font-size:14px"><tr><th style="'+td+'">Joint</th><th style="'+td+'">Edge against edge</th><th style="'+td+'">Bevel on each edge</th><th style="'+td+'">How</th></tr>';
+    JT.forEach(function(q){h+='<tr><td style="'+td+'"><b>J'+q.n+'</b></td><td style="'+td+'">'+esc(q.a+' '+q.ea+'  \u2194  '+q.b+' '+q.eb)+'</td><td style="'+td+'">'+(q.fold?'none, fold '+(q.bend!=null?a1(q.bend):''):a1(q.bevA)+' / '+a1(q.bevB))+(q.theta!=null?' (walls meet at '+a1(q.theta)+' inside)':'')+'</td><td style="'+td+'">'+esc(q.kind)+'</td></tr>'});
+    h+='</table></div>'}
   if(t<=0)h+='<div style="margin-top:8px;color:var(--acc)"><b>Enter the metal thickness in step 2.</b> The corner overlap, plate and lid fit are worked out from it.</div>';
   h+='<details style="margin-top:12px"><summary><b>More detail</b></summary><ol style="padding-left:20px;margin:8px 0">'+S.map(function(s){return '<li style="margin-bottom:6px">'+esc(s)+'</li>'}).join('')+'</ol></details>';
   OUTX=h;xeUI();
@@ -3836,8 +4066,8 @@ function boxVis(){
   var s=$('shape')&&$('shape').value;if(s!=='box'&&s!=='frus')return;
   var show=function(i,on){var e=$('f_'+i);if(e&&e.parentNode)e.parentNode.style.display=on?'':'none'},fo=sel('mk')===1;
   show('sm',fo);show('tw',fo&&sel('sm')!==1);show('ri',fo);show('kf',fo);
-  if(s==='box'){show('lcl',!fo&&sel('lid')===2);show('jt',!fo)}
-  else{var pt_=sel('tp')===1;show('st',!pt_);show('lid',!pt_);show('lcl',!fo&&!pt_&&sel('lid')===2);show('bm',!fo);show('fl',fo);show('fbp',!fo||sel('fl')===1)}
+  if(s==='box'){show('lcl',sel('lid')===2);show('jt',!fo)}
+  else{var pt_=sel('tp')===1;show('st',!pt_);show('lid',!pt_);show('lcl',!pt_&&sel('lid')===2);show('bm',!fo);show('fl',fo);show('fbp',!fo||sel('fl')===1)}
 }
 /* ---- the new box / tray: straight or tapered, with plates ---- */
 function boxN(){
@@ -3898,6 +4128,17 @@ function fdHinge(P,C){var i,j,k=P.pts.length,m=C.pts.length;
   for(i=0;i<k;i++){var A=P.pts[i],B=P.pts[(i+1)%k];
     for(j=0;j<m;j++)if(V3.len(V3.sub(C.pts[j],B))<1e-6&&V3.len(V3.sub(C.pts[(j+1)%m],A))<1e-6)return {i:i,j:j,A:A,B:B}}
   return null}
+/* TASK-Z F: fold direction of a hinge. The net is drawn outside face up; every hinge of these builders folds the child AWAY from the viewer (delta>0) = 'down' (mountain seen from the outside). A negative signed angle would be 'up' (valley). */
+function fdDirOf(h){return (h.al&&h.al.sd<0)||h.up?'up':'down'}
+function fdDirTab(net){var g={down:[],up:[]};net.hinges.forEach(function(h){g[fdDirOf(h)].push({id:net.polys[h.c].id,type:h.type,delta:h.al.delta})});return g}
+/* inside lid outline: outer top outline moved in by t/hypot(wall normal xy)+gap on every edge (best of z=H and z=H-t sections, same rule as the separate-panel lid). Returns CCW 2D polygon. */
+function fdLidInside(B,T,H,t,clr,faces){
+  var n=B.length,best=null;
+  [H,H-t].forEach(function(z){var f=z/H,sec=B.map(function(b,k){return [b[0]+(T[k][0]-b[0])*f,b[1]+(T[k][1]-b[1])*f]}),
+    dd=faces.filter(function(q){return q.kind==='wall'}).map(function(w){return t/(Math.hypot(w.N[0],w.N[1])||1)+clr}),o=offPoly(sec,dd),ar=area2(o);
+    if(ar>1e-6&&(!best||ar<best.ar))best={ar:ar,o:o}});
+  return best?best.o:T.map(function(q){return q.slice()});
+}
 function fdAllow(delta,t,r,K){var d=Math.min(delta,176)*Math.PI/180,os=(r+t)*Math.tan(d/2),ba=d*(r+K*t);return {os:os,ba:ba,s:ba-2*os}}
 function fdCr(a,b){return a[0]*b[1]-a[1]*b[0]}
 function fdClip(poly,p0,d,off){ /* keep points with cross(d,q-p0)>=off (left of d, moved inwards by off) */
@@ -3921,7 +4162,7 @@ function fdNet(F,nodes,tabs,o){
   function map(M,q){var d=V3.sub(q,M.O),x=V3.dot(d,M.e1),y=V3.dot(d,M.e2);return [M.c*x-M.s*y+M.tx,M.s*x+M.c*y+M.ty]}
   nodes.forEach(function(nd,k){
     var f=F[nd.f],M=localFrame(f),h=null,al=null,np=null;
-    if(nd.p<0){M.c=1;M.s=0;M.tx=0;M.ty=0}
+    if(nd.p<0){M.c=1;M.s=0;M.tx=nd.tx||0;M.ty=nd.ty||0}
     else{var pf=F[nodes[nd.p].f],PM=pl[nodes[nd.p].f].M;h=fdHinge(pf,f);if(!h)throw new Error('no shared edge '+pf.id+'/'+f.id);
       var delta=dgr(Math.acos(Math.max(-1,Math.min(1,V3.dot(pf.N,f.N)))));al=fdAllow(delta,o.t,o.r,o.K);al.delta=delta;
       var a2=map(PM,h.A),b2=map(PM,h.B),u=V3.nrm([b2[0]-a2[0],b2[1]-a2[1],0]),no=[u[1],-u[0]];
@@ -3973,33 +4214,54 @@ function fdOverlaps(net){var bad=[],i,j,P=net.polys;
 function foldRun(kind,sp,o){
   var B=sp.B,T=sp.T,H=sp.H,n=B.length,t=sp.t,un=$('unit').value,F_=function(mm){return fmt(mm)+' '+un},i,
     tip=T.every(function(q){return Math.abs(q[0])<1e-9&&Math.abs(q[1])<1e-9}),
-    base=o.base,lid=o.lid&&!tip,star=o.layout===0&&base,seamK=o.seam,K=o.K,r=o.r>0?o.r:t,rho=t>0?t+r:0;
+    base=o.base,lid=o.lid&&!tip&&!o.lidIn,star=o.layout===0&&base,seamK=o.seam,K=o.K,r=o.r>0?o.r:t,rho=t>0?t+r:0;
   var faces=fdFaces(B,T,H,base,lid),W=faces.filter(function(f){return f.kind==='wall'}),bi=base?faces.findIndex(function(f){return f.kind==='base'}):-1,li=lid?faces.findIndex(function(f){return f.kind==='lid'}):-1;
   var nodes=[],tabs=[],net=null,bad=[],tabW=o.tw,relMsg='',tw=o.tw,bw=0,lw=0,seamList=[];
   if(star)for(i=0;i<n;i++)seamList.push({a:i,b:(i+1)%n});else seamList.push({a:n-1,b:0});
   /* try every wall for the bottom plate / lid flap (middle first) until nothing in the flat net overlaps */
   var cand=[];for(i=0;i<n;i++)cand.push(i);cand.sort(function(x,y){return Math.abs(x-n/2)-Math.abs(y-n/2)||x-y});
-  var bwc=(!star&&base)?cand:[0],lwc=lid?cand:[0],best=null,bi2,li2;
+  var bwc=(!star&&base)?cand:[0],lwc=lid?cand:[0],best=null,bi2,li2,splitAt=-1;
+  /* TASK-Z G: first try one fan (plate on every possible face); if the flat net still overlaps itself, cut the fan into TWO strips with a second seam and set the second strip beside the first (every cut position tried) */
+  var autoStar=false,best1=null;
+  autoPass:for(var pass_=0;pass_<2;pass_++){
+  if(pass_===1){if(!bad.length||star||!base)break;best1=best;best=null;star=true;autoStar=true;seamList.length=0;for(i=0;i<n;i++)seamList.push({a:i,b:(i+1)%n});bwc=[0]}
+  var smL=[-1];if(!star){var mm_=[];for(i=0;i<n-1;i++)mm_.push(i);mm_.sort(function(x,y){return Math.abs(x+1-n/2)-Math.abs(y+1-n/2)||x-y});smL=smL.concat(mm_)}
+  modeLoop:for(var smi_=0;smi_<smL.length;smi_++){var sm_=smL[smi_];
+  splitAt=sm_;if(!star){seamList.length=0;seamList.push({a:n-1,b:0});if(splitAt>=0)seamList.push({a:splitAt,b:splitAt+1})}
   search:for(bi2=0;bi2<bwc.length;bi2++)for(li2=0;li2<lwc.length;li2++){
     bw=bwc[bi2];lw=lwc[li2];nodes=[];
     if(star){nodes.push({f:bi,p:-1});for(i=0;i<n;i++)nodes.push({f:i,p:0,type:'base'})}
-    else{nodes.push({f:0,p:-1});for(i=1;i<n;i++)nodes.push({f:i,p:i-1,type:'wall'});if(base)nodes.push({f:bi,p:bw,type:'base'})}
+    else{nodes.push({f:0,p:-1});for(i=1;i<n;i++)nodes.push(splitAt>=0&&i===splitAt+1?{f:i,p:-1,type:'wall',strip2:1}:{f:i,p:i-1,type:'wall'});if(base)nodes.push({f:bi,p:bw,type:'base'})}
     if(lid)nodes.push({f:li,p:nodes.findIndex(function(x){return x.f===lw}),type:'lid'});
     tabW=tw;
-    for(var tries=0;tries<8;tries++){
-      tabs=[];var w1=Math.max(tabW,0);
+    for(var tries=0;tries<9;tries++){
+      tabs=[];var w1=tries===8?0:Math.max(tabW,0);
       if(seamK!==1&&w1>0)seamList.forEach(function(sm,q){var wf=faces[sm.a],nb=faces[sm.b],dl=seamK===2?90:dgr(Math.acos(Math.max(-1,Math.min(1,V3.dot(wf.N,nb.N)))));
         tabs.push({f:sm.a,e:1,delta:dl,kind:'tab',w:w1,in0:star?2*rho+t:rho+t,in1:rho+t,lab:'t'+(q+1),seam:q+1,to:sm.b})});
       if(lid&&w1>0){var lf=faces[li],kk=lf.pts.length,hh=fdHinge(faces[lw],lf);tabs.push({f:li,e:(hh.j+Math.floor(kk/2))%kk,delta:90,kind:'lidtab',w:w1,in0:rho+t,in1:rho+t,lab:'tL',seam:0})}
-      net=fdNet(faces,nodes,tabs,{t:t,r:r,K:K,rho:rho});bad=fdOverlaps(net);
+      net=fdNet(faces,nodes,tabs,{t:t,r:r,K:K,rho:rho});
+      if(splitAt>=0){ /* move strip 2 (and its plate / tabs) to the right of strip 1 */
+        var comp=[],cb=[null,null,null],gk;nodes.forEach(function(nd,k){comp[k]=nd.p<0?(nd.strip2?2:1):comp[nd.p]});
+        net.polys.forEach(function(pg,k){var c=k<nodes.length?comp[k]:comp[nodes.findIndex(function(x){return x.f===pg.f})];pg.comp=c;
+          pg.sharp.forEach(function(q){var b=cb[c]=cb[c]||[1e18,1e18,-1e18,-1e18];b[0]=Math.min(b[0],q[0]);b[1]=Math.min(b[1],q[1]);b[2]=Math.max(b[2],q[0]);b[3]=Math.max(b[3],q[1])})});
+        if(cb[1]&&cb[2]){gk=Math.max(10*(t+r),.05*Math.max(cb[1][2]-cb[1][0],cb[1][3]-cb[1][1]));
+          nodes.forEach(function(nd){if(nd.strip2){nd.tx=cb[1][2]-cb[2][0]+gk;nd.ty=cb[1][1]-cb[2][1]}});net=fdNet(faces,nodes,tabs,{t:t,r:r,K:K,rho:rho})}}
+      bad=fdOverlaps(net);
       if(!bad.length||seamK===1||w1<=0)break;
       tabW=w1*.85}
-    if(!bad.length)break search;
-    if(!best||bad.length<best.bad.length)best={net:net,nodes:nodes,tabs:tabs,bad:bad,tabW:tabW}}
-  if(bad.length&&best){net=best.net;nodes=best.nodes;tabs=best.tabs;bad=best.bad;tabW=best.tabW}
+    if(!bad.length)break modeLoop;
+    if(!best||bad.length<best.bad.length)best={net:net,nodes:nodes,tabs:tabs,bad:bad,tabW:tabW,split:splitAt,seams:seamList.slice(),star:star}}
+  }
+  }
+  if(autoStar&&bad.length&&best1&&(!best||best1.bad.length<=best.bad.length)){best=best1;star=false;autoStar=false}
+  if(bad.length&&best){star=best.star;net=best.net;nodes=best.nodes;tabs=best.tabs;bad=best.bad;tabW=best.tabW;splitAt=best.split;seamList.length=0;best.seams.forEach(function(q){seamList.push(q)})}
+  var noTabs=!bad.length&&tw>0&&seamK!==1&&!tabs.length;
   if(bad.length)relMsg='WARNING: parts of the net overlap ('+bad.map(function(b){return b.join('/')}).join(', ')+'). Use the other layout or a narrower tab.';
+  else if(noTabs&&!autoStar&&splitAt<0)relMsg='The seam tabs would overlap other parts of the flat net, so they were left off: weld the seams as butt joints.';
+  else if(autoStar)relMsg='This shape is too flat to unroll as a fan without overlapping, so the net was switched to the STAR layout (bottom plate in the middle, walls fold up round it).';
+  else if(splitAt>=0)relMsg='This shape is too wide to unroll in one fan without the pieces overlapping, so the net is cut into TWO strips (walls 1-'+(splitAt+1)+' and '+(splitAt+2)+'-'+n+') with a second seam between wall '+(splitAt+1)+' and wall '+(splitAt+2)+'. Lay both strips on the sheet and weld or rivet BOTH seams.';
   else if(!star&&base&&bw!==0)relMsg='The bottom plate hangs off wall '+(bw+1)+' so the flat net does not overlap itself.';
-  FOLDNET={net:net,faces:faces,nodes:nodes,tabs:tabs,t:t,r:r,K:K,tabW:tabW,bad:bad,kind:kind,star:star,base:base,lid:lid,n:n};
+  FOLDNET={net:net,faces:faces,nodes:nodes,tabs:tabs,t:t,r:r,K:K,tabW:tabW,bad:bad,kind:kind,star:star,base:base,lid:lid,n:n,split:splitAt,seams:seamList.slice()};
   /* ---------- extra margin on the free (outer) edges only, never on fold lines ---------- */
   xeNew();
   (function(){var hOf={},XN={top:'top edge',bot:'bottom edge',seam:'corner seam',plate:'plate edge',lid:'lid edge',tab:'tab edge'},zt=1e-6*Math.max(1,H);
@@ -4018,6 +4280,11 @@ function foldRun(kind,sp,o){
       pg.mg=mg;pg.eks=ks;if(any)pg.out=xeOff(tr,mg)})})();
   /* ---------- draw ---------- */
   var xs=[],ys=[];net.polys.forEach(function(pg){pg.sharp.forEach(function(q){xs.push(q[0]);ys.push(q[1])});(pg.out||[]).forEach(function(q){xs.push(q[0]);ys.push(q[1])})});
+  /* TASK-Z F: lid that sits INSIDE the walls = its own loose plate, smaller by the metal thickness + gap, drawn beside the net */
+  var lidIn=null;
+  if(o.lidIn&&!tip){var lo0=fdLidInside(B,T,H,t,o.clr||0,faces),lx0=Math.min.apply(null,xs),lx1=Math.max.apply(null,xs),ly0=Math.min.apply(null,ys),gap0=Math.max(lx1-lx0,Math.max.apply(null,ys)-ly0)*.06,
+      mnx=Math.min.apply(null,lo0.map(function(q){return q[0]})),mny=Math.min.apply(null,lo0.map(function(q){return q[1]}));
+    lidIn=lo0.map(function(q){return [q[0]-mnx+lx1+gap0,q[1]-mny+ly0]});lidIn.forEach(function(q){xs.push(q[0]);ys.push(q[1])})}
   var x0=Math.min.apply(null,xs),x1=Math.max.apply(null,xs),y0=Math.min.apply(null,ys),y1=Math.max.apply(null,ys),ds=Math.max(x1-x0,y1-y0)*.03;
   var i0=P.length,hingeOf={};
   net.hinges.forEach(function(h,k){if(h.ep)(hingeOf[h.p]=hingeOf[h.p]||{})[h.ep.e]=h;if(h.ec)(hingeOf[h.c]=hingeOf[h.c]||{})[h.ec.e]=h});
@@ -4037,11 +4304,15 @@ function foldRun(kind,sp,o){
     if(!h.span||h.span[1]-h.span[0]<=1e-9)return;
     var pos=function(s,off){return [h.A2[0]+h.u[0]*s+h.no[0]*off,h.A2[1]+h.u[1]*s+h.no[1]*off]},os=h.al.os,sh=h.al.s;
     if(h.rho>1e-9){[h.span[0],h.span[1]].forEach(function(s){var a=pos(s,-os),b=pos(s,sh+os);seg(a,b)})}
-    var a=pos(h.span[0],sh/2),b=pos(h.span[1],sh/2);ln(a[0],a[1],b[0],b[1],'NET');
-    var isT=h.type==='tab'||h.type==='lidtab',txt=isT?(h.tab.seam?'t'+h.tab.seam:'lid tab')+' down '+a1(h.al.delta):'bend down '+a1(h.al.delta);
+    var a=pos(h.span[0],sh/2),b=pos(h.span[1],sh/2);ln(a[0],a[1],b[0],b[1],'NET');P[P.length-1].fd=fdDirOf(h);
+    var isT=h.type==='tab'||h.type==='lidtab',txt=isT?(h.tab.seam?'t'+h.tab.seam:'lid tab')+' '+fdDirOf(h)+' '+a1(h.al.delta):'bend '+fdDirOf(h)+' '+a1(h.al.delta);
     if(!isT&&h.span[1]-h.span[0]>ds*3){var q=pos(h.span[0]+(h.span[1]-h.span[0])*.28,sh/2+ds*.9);note(q[0],q[1],txt)}
     else if(isT){var q2=pos((h.span[0]+h.span[1])/2,sh/2+(h.tab.w||0)+ds*.7);note(q2[0],q2[1],txt)}
   });
+  if(lidIn){var li0=P.length;poly(lidIn);var lxs=lidIn.map(function(q){return q[0]}),lys=lidIn.map(function(q){return q[1]}),lcx=lidIn.reduce(function(a,q){return a+q[0]/lidIn.length},0),lcy=lidIn.reduce(function(a,q){return a+q[1]/lidIn.length},0);
+    dim(Math.min.apply(null,lxs),Math.min.apply(null,lys),Math.max.apply(null,lxs),Math.min.apply(null,lys),-ds*1.6,fmt(Math.max.apply(null,lxs)-Math.min.apply(null,lxs)));
+    dim(Math.min.apply(null,lxs),Math.min.apply(null,lys),Math.min.apply(null,lxs),Math.max.apply(null,lys),ds*1.6,fmt(Math.max.apply(null,lys)-Math.min.apply(null,lys)));
+    P.push({t:'g',x:lcx,y:lcy,s:'LI'});PARTS.push({n:'LI Lid (sits inside)',i0:li0,i1:P.length})}
   /* seam marks */
   if(seamK===1||!tabs.length){seamList.forEach(function(sm,q){var pa=net.polys.filter(function(pg){return pg.kind!=='tab'&&pg.f===sm.a})[0],pb=net.polys.filter(function(pg){return pg.kind!=='tab'&&pg.f===sm.b})[0];
     [[pa,1],[pb,pb.sharp.length-1]].forEach(function(z){var a=z[0].sharp[z[1]],b=z[0].sharp[(z[1]+1)%z[0].sharp.length];note((a[0]+b[0])/2,(a[1]+b[1])/2,'seam '+(q+1))})})}
@@ -4058,10 +4329,14 @@ function foldRun(kind,sp,o){
   function polys_id(c){return net.polys[c].id}
   var nameOf={base:'Fold: bottom plate to walls',wall:'Fold: wall to wall',lid:'Fold: lid flap to wall',tab:'Fold: seam tab',lidtab:'Fold: lid tab'};
   KEY.push(['Metal thickness',t>0?F_(t):'not entered',1]);
-  key('Sheet needed (at least)',fmt(x1-x0)+' x '+fmt(y1-y0));xeKey();
+  key('Sheet needed (at least)',fmt(x1-x0)+' x '+fmt(y1-y0)+(lidIn?' (net + loose lid)':''));xeKey();
+  if(autoStar)key('Layout chosen automatically','Fan would overlap itself: switched to the star layout (plate in the middle)',1);
+  if(splitAt>=0)key('Layout chosen automatically','Fan would overlap itself: cut into 2 strips (walls 1-'+(splitAt+1)+' and '+(splitAt+2)+'-'+n+'), second seam',1);
+  if(lidIn)key('Lid inside: gap all round',F_(o.clr||0)+' + '+F_(t)+' metal = '+F_(t+(o.clr||0))+' each side (lid is a loose plate)',1);
   ['base','wall','lid','tab','lidtab'].forEach(function(k){var g=agrp[k];if(!g)return;var ks=Object.keys(g);
     key(nameOf[k],ks.length===1?ks[0]+' (all '+g[ks[0]].length+')':ks.map(function(q){return g[q].join(' ')+' '+q}).join('; '),1)});
   var ex0=hs.filter(function(h){return h.type==='base'||h.type==='wall'})[0]||hs[0];
+  var dt0=fdDirTab(net);key('Bend DOWN (mountain)',dt0.down.length+' fold'+(dt0.down.length==1?'':'s')+' (long dash-dot line)',1);key('Bend UP (valley)',dt0.up.length?dt0.up.length+' folds (short dash line)':'none: every fold goes the same way',1);
   key('Inside bend radius',F_(r),1);key('K factor (bend allowance)',String(K),1);
   if(ex0){key('Bend allowance, one fold',F_(ex0.al.ba)+' ('+a1(ex0.al.delta)+' fold)',1);key('Flat length lost at each fold',F_(2*ex0.al.os-ex0.al.ba)+' (setback '+F_(ex0.al.os)+' each side)',1)}
   if(rho>0)key('Corner relief (notch) size',F_(rho)+' x '+F_(ex0?ex0.al.ba:0),1);
@@ -4078,6 +4353,7 @@ function foldRun(kind,sp,o){
       rot=function(q){var d=V3.sub(q,A),c=Math.cos(ang),s=Math.sin(ang);return V3.add(A,V3.add(V3.add(V3.mul(d,c),V3.mul(V3.cr(ax,d),s)),V3.mul(ax,V3.dot(ax,d)*(1-c))))};
     M3f.push({id:tb.lab,label:tb.kind==='lidtab'?'Lid tab':'Seam tab '+tb.seam,pts:pg.flat3.map(rot),color:null});tabIds.push(tb.lab);
     fold.push({id:tb.lab,parent:faces[h.pf].id,hingeA:A.slice(),hingeB:Bq.slice(),angle:tb.delta})});
+  if(lidIn)M3f.push({id:'LI',label:'Lid (inside)',pts:fdLidInside(B,T,H,t,o.clr||0,faces).map(function(q){return [q[0],q[1],H]}).reverse(),color:null});
   M3={name:kind==='pyr'?'Pyramid (one piece)':'Box (one piece)',faces:M3f,bars:[],welds:[],steps:[],fold:fold,foldRoot:rootId};
   var wl=function(a,b,note){M3.welds.push({a:a,b:b,step:0,note:note});return M3.welds.length-1},seamW=[],extraW=[];
   seamList.forEach(function(sm){var wf=faces[sm.a],pts=wf.pts;seamW.push(wl(pts[1],pts[2<pts.length?2:0],seamK===1?'tack ends and middle, then weld':seamK===2?'rivet or spot weld every 25-30 mm':'tack the tab at both ends and the middle, then stitch weld or rivet'))});
@@ -4087,10 +4363,10 @@ function foldRun(kind,sp,o){
   var S=[],M3s=[],allIds=faces.map(function(f){return f.id}).concat(tabIds),flatIds=allIds;
   var step=function(title,text,show,fold_,wls){S.push(title+'. '+text);M3s.push({n:S.length,title:title,text:text,show:show,fold:fold_,weld:wls||[]});(wls||[]).forEach(function(w){M3.welds[w].step=S.length});return S.length};
   var ord=[],k;
-  if(star){for(k=0;k<n;k+=2)ord.push(k);for(k=1;k<n;k+=2)ord.push(k)}else for(k=1;k<n;k++)ord.push(k);
+  if(star){for(k=0;k<n;k+=2)ord.push(k);for(k=1;k<n;k+=2)ord.push(k)}else for(k=1;k<n;k++)if(k!==splitAt+1)ord.push(k);
   var angTxt=function(type){var g=agrp[type];if(!g)return '';return Object.keys(g).map(function(q){return q}).join(' / ')};
   var maxA=hs.reduce(function(m,h){return Math.max(m,h.al.delta)},0);
-  step('Cut the net',xeTxt()+'Mark the net on the metal with the OUTSIDE face up (the face you see in the drawing is the outside of the finished '+(kind==='pyr'?'shape':'box')+'). Cut along the solid line only, on the waste side. It is ONE piece '+fmt(x1-x0)+' x '+fmt(y1-y0)+' '+un+'. Scribe the dashed lines lightly: they are the folds. '+(t>0?'Fold lines are drawn in the middle of each bend zone ('+F_(ex0?ex0.al.ba:0)+' wide for a '+a1(ex0?ex0.al.delta:90)+' fold).':'No thickness was entered, so the net is drawn without bend allowance. Enter the thickness for an exact size.'),allIds,1);
+  step('Cut the net',xeTxt()+'Mark the net on the metal with the OUTSIDE face up (the face you see in the drawing is the outside of the finished '+(kind==='pyr'?'shape':'box')+'). Cut along the solid line only, on the waste side. '+(splitAt>=0?'It is TWO strips laid side by side on one sheet '+fmt(x1-x0)+' x '+fmt(y1-y0)+' '+un+' (second seam between walls '+(splitAt+1)+' and '+(splitAt+2)+').':'It is ONE piece '+fmt(x1-x0)+' x '+fmt(y1-y0)+' '+un+'.')+' Scribe the dashed lines lightly: they are the folds. '+(t>0?'Fold lines are drawn in the middle of each bend zone ('+F_(ex0?ex0.al.ba:0)+' wide for a '+a1(ex0?ex0.al.delta:90)+' fold).':'No thickness was entered, so the net is drawn without bend allowance. Enter the thickness for an exact size.'),allIds,1);
   step('Cut the reliefs','At every fold end the small notches in the drawing must be cut out so the metal can fold without tearing'+(rho>0?': each notch is about '+F_(rho)+' long along the fold and as wide as the bend zone ('+F_(ex0?ex0.al.ba:0)+'). Drill a hole of about '+F_(Math.max(t*1.5,2))+' at the inner end of each notch so it cannot crack.':'. With no thickness the notches are zero width: just make a saw cut or a small drilled hole at each fold end.')+' Deburr every edge now.',allIds,1);
   if(tabs.length)step('Fold the seam tabs first','While the sheet is still flat, clamp it between two flat bars with each tab line on the edge of the bars and bend every seam tab DOWN (away from you) by '+angTxt('tab')+(seamK===2?' so the tab stands in like a flange. The next wall will be riveted to it':', so it will lie flat against the inside of the next wall')+(tabs.some(function(q){return q.kind==='lidtab'})?'. The lid tab bends down '+angTxt('lidtab')+' too':'')+'. Bend a hair past ('+'about 2 degrees) because the metal springs back.',allIds,1);
   var seq=star?'Bend the walls up from the bottom plate in this order: '+ord.map(function(x){return faces[x].id}).join(', ')+' (opposite walls first, so a wall never gets trapped behind another). Every fold is '+angTxt('base')+'.':'Bend the folds one after another in this order: '+ord.map(function(x){return 'fold '+x+' (between '+faces[x-1].id+' and '+faces[x].id+')'}).join(', ')+(base?', then the bottom plate':'')+'. Every wall-to-wall fold is '+angTxt('wall')+(base?' and the bottom plate folds '+angTxt('base'):'')+'.';
@@ -4101,9 +4377,10 @@ function foldRun(kind,sp,o){
   setSteps(S,['Height '+F_(H)+'. Check every seam gap is even before welding.',n===4?'Both diagonals across the top: '+F_(dg)+' each.':'Corner-to-corner distances across the base: '+F_(ch)+' each.','Measure every size on the drawing against the metal before cutting.','Angle gauge: check each fold against the fold angle table.']);
   M3.steps=M3s;
   /* on-screen table + steps */
-  var td='padding:5px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top',h='<div style="overflow-x:auto;margin-top:12px"><b>One-piece net: fold angles</b><table style="width:100%;border-collapse:collapse;font-size:14px"><tr><th style="'+td+'">Fold</th><th style="'+td+'">Bend down by</th><th style="'+td+'">Flat allowance</th></tr>';
-  net.hinges.forEach(function(hh){h+='<tr><td style="'+td+'"><b>'+esc(polys_id(hh.c))+'</b> '+(hh.type==='tab'?'seam tab':hh.type==='lidtab'?'lid tab':hh.type==='base'?'wall/plate to bottom':hh.type==='lid'?'lid flap':'wall to wall')+'</td><td style="'+td+'">'+a1(hh.al.delta)+'</td><td style="'+td+'">'+F_(hh.al.ba)+'</td></tr>'});
-  h+='</table></div>';
+  var td='padding:5px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top',h='<div style="overflow-x:auto;margin-top:12px"><b>One-piece net: fold angles</b><table style="width:100%;border-collapse:collapse;font-size:14px"><tr><th style="'+td+'">Fold</th><th style="'+td+'">Bend direction and angle</th><th style="'+td+'">Flat allowance</th></tr>';
+  var dtab=fdDirTab(net);
+  net.hinges.forEach(function(hh){h+='<tr><td style="'+td+'"><b>'+esc(polys_id(hh.c))+'</b> '+(hh.type==='tab'?'seam tab':hh.type==='lidtab'?'lid tab':hh.type==='base'?'wall/plate to bottom':hh.type==='lid'?'lid flap':'wall to wall')+'</td><td style="'+td+'">'+fdDirOf(hh).toUpperCase()+' '+a1(hh.al.delta)+'</td><td style="'+td+'">'+F_(hh.al.ba)+'</td></tr>'});
+  h+='</table></div><div style="margin-top:8px"><b>By direction.</b> Bend DOWN (mountain, long dash-dot line): '+dtab.down.length+' fold'+(dtab.down.length==1?'':'s')+(dtab.down.length?' ('+dtab.down.map(function(q){return q.id+' '+a1(q.delta)}).join(', ')+')':'')+'. Bend UP (valley, short dash line): '+dtab.up.length+' fold'+(dtab.up.length==1?'':'s')+(dtab.up.length?' ('+dtab.up.map(function(q){return q.id+' '+a1(q.delta)}).join(', ')+')':'')+'. The net is drawn outside face up; DOWN = away from you.</div>';
   if(relMsg)h+='<div style="margin-top:8px;color:var(--acc)"><b>'+esc(relMsg)+'</b></div>';
   if(t<=0)h+='<div style="margin-top:8px;color:var(--acc)"><b>Enter the metal thickness in step 2.</b> The bend allowance and reliefs are worked out from it.</div>';
   h+='<div class="mut" style="margin-top:8px">Dashed = fold. Bend away from you. Slider folds it.</div>';
@@ -4119,7 +4396,7 @@ function foldN(kind){
     var k0=t/2+o,lx=Math.atan2(Math.abs(bL-tL)/2,H),ly=Math.atan2(Math.abs(bW-tW)/2,H),gx=k0/Math.cos(lx),gy=k0/Math.cos(ly);
     tL+=2*gx;bL+=2*gx;tW+=2*gy;bW+=2*gy;if(tL<=0||tW<=0||bL<=0||bW<=0)return;
     var rect=function(L,W){return [[-L/2,-W/2],[L/2,-W/2],[L/2,W/2],[-L/2,W/2]]};
-    opt.base=bp;opt.lid=lid;opt.layout=bp?0:1;foldRun('box',{B:rect(bL,bW),T:rect(tL,tW),H:H,t:t},opt);
+    opt.base=bp;opt.lid=lid;opt.lidIn=sel('lid')===2;opt.clr=v('lcl');opt.layout=bp?0:1;foldRun('box',{B:rect(bL,bW),T:rect(tL,tW),H:H,t:t},opt);
   }else{
     var n=Math.round(num('n')),sb=v('sb'),st=v('st'),h=v('h'),ptd=sel('tp')===1||st<=1e-9;
     if(n<3||n>40||sb<=0||h<=0)return;
@@ -4127,7 +4404,7 @@ function foldN(kind){
     sb+=2*g*tn;if(!ptd)st+=2*g*tn;if(sb<=0||(!ptd&&st<=0))return;
     var R=sb/(2*Math.sin(Math.PI/n)),Bq=[],Tq=[],q,a;
     for(q=0;q<n;q++){a=-Math.PI/2-Math.PI/n+2*Math.PI*q/n;Bq.push([R*Math.cos(a),R*Math.sin(a)]);Tq.push(ptd?[0,0]:[R*st/sb*Math.cos(a),R*st/sb*Math.sin(a)])}
-    var star=sel('fl')===0;opt.layout=star?0:1;opt.base=star||sel('fbp')===1;opt.lid=!ptd&&sel('lid')>0;
+    var star=sel('fl')===0;opt.layout=star?0:1;opt.base=star||sel('fbp')===1;opt.lid=!ptd&&sel('lid')>0;opt.lidIn=!ptd&&sel('lid')===2;opt.clr=v('lcl');
     foldRun('pyr',{B:Bq,T:Tq,H:h,t:t},opt);
   }
 }
@@ -4325,6 +4602,7 @@ var STARI=null;
 function starVis(){
   var sty=$('f_sty')?sel('sty'):0,show=function(i,on){var e=$('f_'+i);if(e&&e.parentNode)e.parentNode.style.display=on?'':'none'};
   show('sr',sty!==1);show('ir',sty!==1&&sel('sr')===4);show('idm',sty!==1&&sel('sr')===5);show('hub',sty===2);
+  if($('shape').value==='splate'&&$('f_mk')){var dd=sel('mk')===1;show('jt',dd);show('tw',dd&&sel('jt')!==1);show('ri',dd);show('kf',dd);show('hd',!dd)}
 }
 /* ---- builder ---- */
 function star(){
@@ -4344,6 +4622,11 @@ function starOutlineBuild(n,R,rho,w,x,un,rot,M,hubOn){
     var rmin=(w/2)/Math.tan(Math.PI/n),rw=Math.max(v('hub')/2,rmin),rin=Math.hypot(W[1][0],W[1][1]),Ls=rin-rw;
     if(!(Ls>0)){STARI={err:'The hub is too big for this star. Make the hub smaller or the star bigger.'};return}
     rh=rw;spokes={rh:rh,rin:rin,Ls:Ls,hubMin:rmin,grown:rw>v('hub')/2+1e-9};
+    /* the spoke runs along the radius to the inner corner W[2i+1]; the two inner faces of the bars leave that corner outwards at +-gam from the spoke axis, so the spoke end is a V notch */
+    var e0=[W[0][0]-W[1][0],W[0][1]-W[1][1]],el=Math.hypot(e0[0],e0[1]),u0=[W[1][0]/rin,W[1][1]/rin];
+    spokes.gam=Math.acos(Math.max(-1,Math.min(1,(e0[0]*u0[0]+e0[1]*u0[1])/el)));spokes.vd=(w/2)/Math.tan(spokes.gam);spokes.off=90-spokes.gam*180/Math.PI;
+    spokes.Lo=Ls+spokes.vd;spokes.rows=[];
+    for(i=0;i<n;i++){var Wk=W[2*i+1],ak=Math.atan2(Wk[1],Wk[0]),cw=((90-ak*180/Math.PI)%360+360)%360;spokes.rows.push({no:i+1,ang:cw,r0:rh,r1:rin,Ls:Ls,Lo:spokes.Lo,u:[Math.cos(ak),Math.sin(ak)]})}
   }
   poly(V);poly(W);for(i=0;i<N;i++)ln(V[i][0],V[i][1],W[i][0],W[i][1]);
   circ(0,0,R,'NET');
@@ -4351,24 +4634,31 @@ function starOutlineBuild(n,R,rho,w,x,un,rot,M,hubOn){
   if(hubOn){
     circ(0,0,rh);
     for(i=0;i<n;i++){var a=Math.atan2(V[2*i+1][1],V[2*i+1][0]),u=[Math.cos(a),Math.sin(a)],nl=[-u[1],u[0]];
-      var q=[[rh*u[0]+nl[0]*w/2,rh*u[1]+nl[1]*w/2],[spokes.rin*u[0]+nl[0]*w/2,spokes.rin*u[1]+nl[1]*w/2],[spokes.rin*u[0]-nl[0]*w/2,spokes.rin*u[1]-nl[1]*w/2],[rh*u[0]-nl[0]*w/2,rh*u[1]-nl[1]*w/2]];
-      poly(q);P.push({t:'g',x:(rh+spokes.rin)/2*u[0],y:(rh+spokes.rin)/2*u[1],k:'Spoke'})}
+      var se=spokes.rin+spokes.vd,Wn=V[2*i+1],q=[[rh*u[0]+nl[0]*w/2,rh*u[1]+nl[1]*w/2],[se*u[0]+nl[0]*w/2,se*u[1]+nl[1]*w/2],[spokes.rin*u[0],spokes.rin*u[1]],[se*u[0]-nl[0]*w/2,se*u[1]-nl[1]*w/2],[rh*u[0]-nl[0]*w/2,rh*u[1]-nl[1]*w/2]];
+      poly(q);P.push({t:'g',x:(rh+spokes.rin)/2*u[0],y:(rh+spokes.rin)/2*u[1],k:'Spoke'});
+      /* notch mark: short cross-tick at the inner corner and its spoke number */
+      var tk=ds*.22;ln(spokes.rin*u[0]+nl[0]*tk,spokes.rin*u[1]+nl[1]*tk,spokes.rin*u[0]-nl[0]*tk,spokes.rin*u[1]-nl[1]*tk,'NET');
+      note(Wn[0]*1.0+u[0]*ds*.55,Wn[1]*1.0+u[1]*ds*.55,'S'+(i+1))}
   }
   var ba=G.bars[0],bb=G.bars[1],gA=starBarGeo(ba,w),gB=starBarGeo(bb,w);
   function mk(k,b,g,cnt){return addBar({n:k,k:k,len:g.Lc+x,qty:cnt,ang:fmt0(b.phiA)+'/'+fmt0(b.phiB),e1:b.phiA,e2:b.phiB,lo:b.lo+x,sh:b.sh+x,geo:g,sig:'STAR'+n+'/'+Math.round(R*100)+'/'+Math.round(G.rho*1e4)+'/'+(prof?(b.tipStart?'R':'L'):'')})}
   if(prof){mk(keyA,ba,gA,n);mk(keyB,bb,gB,n)}else mk(keyA,ba,gA,N);
-  if(hubOn)addBar({n:'Spoke',k:'Spoke',len:spokes.Ls+x,qty:n,ang:'',e1:0,e2:0,lo:spokes.Ls+x,sh:spokes.Ls+x,sig:'SPK'+Math.round(spokes.Ls*100)});
+  if(hubOn)addBar({n:'Spoke',k:'Spoke',len:spokes.Lo+x,qty:n,ang:'V '+fmt0(spokes.off),e1:0,e2:spokes.off,lo:spokes.Lo+x,sh:spokes.Ls+x,vnotch:{off:spokes.off,depth:spokes.vd},sig:'SPK'+Math.round(spokes.Ls*100)+'/'+Math.round(spokes.off*10)});
   for(i=0;i<N;i++){var j=(i+1)%N;P.push({t:'g',x:(V[i][0]+V[j][0]+W[i][0]+W[j][0])/4,y:(V[i][1]+V[j][1]+W[i][1]+W[j][1])/4,k:i%2?keyB:keyA})}
   var tipA=G.tipAngle,notA=G.notchAngle,tipSaw=ba.phiA,notSaw=ba.phiB;
   key('Bar',barDesc(),1);key('Points',n,1);key('Tip to tip (circle through the points)',fmt(2*R));key('Inner circle (notches)',fmt(2*R*rho));key('Inner ratio',fmt0(rho),1);
   key('Angle at each point',fmt0(tipA)+' degrees',1);key('Angle at each inner corner',fmt0(notA)+' degrees (inside the star)',1);
   key('Saw angle at the points',starSawTxt(tipSaw,tipA/2),1);key('Saw angle at the inner corners',starSawTxt(notSaw,notA/2),1);
   key('Bars',N+' ('+(prof?n+' right-hand + '+n+' left-hand, mirror images':'all the same')+')',1);key('Cut lengths long / short',fmt(ba.lo+x)+' / '+fmt(ba.sh+x));
-  if(hubOn){key('Hub',fmt(2*rh)+' '+un+' disc, '+n+' spokes of '+fmt(spokes.Ls+x),1)}
+  if(hubOn){key('Hub',fmt(2*rh)+' '+un+' disc, '+n+' spokes',1);key('Spoke length, hub to inner corner (centre line)',fmt(spokes.Ls+x));key('Spoke length, long corners of the V notch',fmt(spokes.Lo+x));key('Spoke end at the inner corner',fmt0(2*spokes.gam*180/Math.PI)+'\u00b0 V notch, each side '+fmt0(spokes.off)+'\u00b0 off square, '+fmt(spokes.vd)+' deep',1);
+    key('Spoke angles from straight up (clockwise)',spokes.rows.map(function(r){return 'S'+r.no+' '+fmt0(r.ang)+'\u00b0'}).join(', '),1)}
   var S=['Cut '+N+' bars. Each has two DIFFERENT saw angles: '+fmt0(tipSaw)+'\u00b0 at the point end and '+fmt0(notSaw)+'\u00b0 at the inner end, leaning opposite ways (see the cut cards). Long edge '+fmt(ba.lo+x)+', short edge '+fmt(ba.sh+x)+' '+un+'.'+(M.round?' Round rod: the mitres are the same; or bend a zig-zag and weld only the last joint.':'')+(prof?' '+secName(M.prof.type,M.bs,M.b2,M.th,M.prof.type==='L'&&Math.abs(M.bs-M.b2)<1e-9)+': lay the bar flat-leg-down on the saw so one cut goes through both legs.':''),
     'Draw the star full size on a flat board (print 1:1 or use the layout card). Fix stops along the OUTSIDE edge. The tips must touch the circle of '+fmt(2*R)+' '+un+'.',
     'Lay the bars in order, point to inner corner, clamp, and tack the points first, then the inner corners (see the numbered weld order). Check the check card, then finish welding.'];
-  if(hubOn)S.splice(2,0,'Cut '+n+' spokes '+fmt(spokes.Ls+x)+' '+un+' with square ends and a hub disc '+fmt(2*rh)+' '+un+'. Fit each spoke from the hub to an inner corner and tack.');
+  if(hubOn){S.splice(2,0,'Cut '+n+' spokes: '+fmt(spokes.Lo+x)+' '+un+' on the long corners and '+fmt(spokes.Ls+x)+' '+un+' at the middle of the V notch (the V fits over the corner where the two bars meet: each side '+fmt0(spokes.off)+'\u00b0 off square). Cut a hub disc '+fmt(2*rh)+' '+un+'. Mark '+n+' spokes on the hub every '+fmt0(360/n)+'\u00b0 (S1 straight up the first notch, see the layout table), fit each spoke from the hub to its inner corner and tack.');
+    var td='padding:4px 8px;border-bottom:1px solid var(--line);text-align:left',hh='<div style="overflow-x:auto;margin-top:12px"><b>Spoke layout</b><table style="width:100%;border-collapse:collapse;font-size:14px"><tr><th style="'+td+'">Spoke</th><th style="'+td+'">Angle from up</th><th style="'+td+'">Hub end at</th><th style="'+td+'">Meets inner corner at</th><th style="'+td+'">Length (centre / long)</th><th style="'+td+'">End cut</th></tr>';
+    spokes.rows.forEach(function(r){hh+='<tr><td style="'+td+'"><b>S'+r.no+'</b></td><td style="'+td+'">'+fmt0(r.ang)+'\u00b0</td><td style="'+td+'">'+fmt(r.r0)+' from centre</td><td style="'+td+'">'+fmt(r.r1)+' from centre</td><td style="'+td+'">'+fmt(r.Ls+x)+' / '+fmt(r.Lo+x)+'</td><td style="'+td+'">V notch, '+fmt0(spokes.off)+'\u00b0 each side</td></tr>'});
+    OUTX=hh+'</table></div>'}
   setSteps(S,['Every point must be exactly '+fmt(R)+' '+un+' from the centre.','Distance between neighbouring points: '+fmt(2*R*Math.sin(Math.PI/n))+' '+un+'; between points two apart: '+fmt(2*R*Math.sin(2*Math.PI/n))+' '+un+'.','The angle at every point is '+fmt0(tipA)+' degrees.']);
   if(!hubOn&&fillOn()>0){var fi=fillApply([W.map(function(q){return [q[0],q[1]]})],[0,0],w);if(fi){fi.key();BSTEP.splice(Math.max(0,BSTEP.length-1),0,fi.step);BCHK.push(fi.check)}}
   STARI={sty:hubOn?2:0,n:n,R:R,rho:rho,w:w,G:G,keyA:keyA,keyB:keyB,spokes:spokes,rot:rot};
@@ -4421,7 +4711,7 @@ function m3Star(){
     else for(i=0;i<N;i++){var j=(i+1)%N;m3Prism(id(i),[V[i],V[j],Wp[j],Wp[i]],0,mt.d,F,true)}
     Wp.forEach(function(q,k){W.push({a:[q[0],q[1],mt.d],note:k%2?'tack the inner corner':'tack the point'})});
     if(I.spokes){var sp=I.spokes;for(i=0;i<n;i++){var a=Math.atan2(V[2*i+1][1],V[2*i+1][0]),u=[Math.cos(a),Math.sin(a)],nl=[-u[1],u[0]];
-      m3Prism('Spoke',[[sp.rh*u[0]-nl[0]*w/2,sp.rh*u[1]-nl[1]*w/2],[sp.rin*u[0]-nl[0]*w/2,sp.rin*u[1]-nl[1]*w/2],[sp.rin*u[0]+nl[0]*w/2,sp.rin*u[1]+nl[1]*w/2],[sp.rh*u[0]+nl[0]*w/2,sp.rh*u[1]+nl[1]*w/2]],0,mt.d,F,true)}
+      var se=sp.rin+sp.vd;m3Prism('Spoke',[[sp.rh*u[0]-nl[0]*w/2,sp.rh*u[1]-nl[1]*w/2],[se*u[0]-nl[0]*w/2,se*u[1]-nl[1]*w/2],[sp.rin*u[0],sp.rin*u[1]],[se*u[0]+nl[0]*w/2,se*u[1]+nl[1]*w/2],[sp.rh*u[0]+nl[0]*w/2,sp.rh*u[1]+nl[1]*w/2]],0,mt.d,F,true)}
       var hub=[],hk;for(hk=0;hk<24;hk++)hub.push([sp.rh*Math.cos(hk*Math.PI/12),sp.rh*Math.sin(hk*Math.PI/12)]);m3Prism('Hub disc',hub,0,Math.min(mt.d,w*.4)||mt.d,F,true)}
   }
   m3Fill(F,B,mt.d/2,fi);
@@ -4806,6 +5096,7 @@ function splate(){
   var n=Math.max(3,Math.min(16,Math.round(num('sn')))),R=starRad(n,0),rho=starRho(n,R),un=$('unit').value,eo=v('eA'),ei=v('eB'),hd=v('hd'),er=starErr(n,0,R,rho,0);
   if(er){STARI={err:er};return}
   STARI=null;
+  if(sel('mk')===1)return starDish(n,R,rho);
   var G=starGeo(n,R,rho,num('rot'),0),V=G.V,N=2*n,i,ds=R*.12,r=R*rho;
   if(hd>0&&hd/2>=r*.98){STARI={err:'The hole is too big: it must be smaller than the inner size of the star ('+fmt(2*r)+' '+un+').'};return}
   var out=eo>1e-9?xeOff(V,V.map(function(){return eo})):V;
@@ -4818,15 +5109,44 @@ function splate(){
   if(hd>0)key('Hole diameter',fmt(hd));
   STARI={sty:3,n:n,R:R,rho:rho,w:0,G:G,plate:true};
 }
+/* ===== TASK-Z STAR DISH BEGIN: the flat star folds up into a dish / star pyramid. Base = the regular n-gon through the inner corners,
+   each point is an isosceles triangle hinged on one base edge. Closed, all n points meet at the apex (a pyramid). No slits needed: the notches
+   between the points already are the relief cuts. Folds along the radial lines (inner corner to centre) cannot fold: the angles round the centre add to 360 so it stays flat. ===== */
+function starDishMath(n,R,rho){
+  var r=R*rho,a=r*Math.cos(Math.PI/n),m=R-a,sSide=2*r*Math.sin(Math.PI/n),e=Math.hypot(m,sSide/2);
+  var H2=e*e-r*r,closes=H2>1e-9,H=closes?Math.sqrt(H2):0;
+  var thetaP=closes?Math.acos(Math.max(-1,Math.min(1,a/m)))*180/Math.PI:null; /* angle between base and a point, inside, when closed */
+  return {r:r,a:a,m:m,s:sSide,e:e,H:H,closes:closes,theta:thetaP,phi:closes?180-thetaP:null};
+}
+function starDishAt(n,R,rho,phiDeg){ /* tip position when every point is lifted by phi from flat */
+  var D=starDishMath(n,R,rho),p=phiDeg*Math.PI/180;return {rim:D.a+D.m*Math.cos(p),z:D.m*Math.sin(p)};
+}
+function starDish(n,R,rho){
+  var un=$('unit').value,t=tt(),o=off(),D=starDishMath(n,R,rho),ri=v('ri'),K=num('kf')||.5,tw=v('tw'),sm=sel('jt');
+  STARI=null;
+  if(!D.closes){STARI={err:'These points are too short to fold into a pyramid: the edge from a point to an inner corner ('+fmt(D.e)+' '+un+') must be longer than the inner radius ('+fmt(D.r)+' '+un+'). Use a smaller inner ratio (thinner, longer points).'};return}
+  var tn=Math.tan(Math.PI/n),k1=t/2+o,sb=D.s,ap=sb/(2*tn),g=k1/Math.cos(Math.atan2(ap,D.H));sb+=2*g*tn;if(sb<=0)return;
+  var Rb=sb/(2*Math.sin(Math.PI/n)),Bq=[],Tq=[],q,a;
+  for(q=0;q<n;q++){a=-Math.PI/2-Math.PI/n+2*Math.PI*q/n;Bq.push([Rb*Math.cos(a),Rb*Math.sin(a)]);Tq.push([0,0])}
+  foldRun('pyr',{B:Bq,T:Tq,H:D.H,t:t},{r:ri,K:K,tw:tw,seam:sm,base:true,lid:false,layout:0});
+  var G=starGeo(n,R,rho,0,0);
+  STARI={sty:3,n:n,R:R,rho:rho,w:0,G:G,plate:true,dish:true,D:D};
+  key('Star dish: points',n,1);key('Flat star, tip to tip',fmt(2*R));key('Base (inner n-gon), across the corners',fmt(2*D.r));key('Base side',fmt(D.s));
+  key('Height when closed into a pyramid',fmt(D.H));key('Each point lifts from flat by',fmt0(D.phi)+' degrees to close',1);key('Angle between base and a point, closed',fmt0(D.theta)+' degrees',1);
+  [30,45,60,90].forEach(function(p){if(p<D.phi){var q2=starDishAt(n,R,rho,p);key('Dish with points lifted '+p+' degrees',fmt(2*q2.rim)+' across the rim, '+fmt(q2.z)+' deep',1)}});
+  if(OUTX)OUTX='<div class="mut" style="margin-top:8px"><b>Star dish.</b> Lift each point about its base edge. Slider: flat to closed pyramid. Partly folded it is a dish. The notches between the points are the relief cuts.</div>'+OUTX;
+}
+/* ===== TASK-Z STAR DISH END ===== */
 function m3Splate(){
-  var I=STARI;if(!I||I.err||!I.plate)return;
+  var I=STARI;if(!I||I.err||!I.plate||I.dish)return;
   var V=I.G.V,t0=tt(),t=Math.max(t0,I.R*.02),F=[],id='A',hd=v('hd');
   m3Prism(id,V,0,t,F,false);
   var S=[];try{S=guideSteps().S||[]}catch(e){}
   M3={name:'Star plate',faces:F,bars:[],welds:[],steps:S.map(function(x,i){return {n:i+1,title:i===0?'Cut the star':'Step '+(i+1),text:x,show:[id],weld:[]}}),
     info:{A:{name:'Star plate',qty:1,note:(t>t0?'Drawn a little thicker than the metal so you can see it. ':'')+I.n+' points, '+fmt(2*I.R)+' '+$('unit').value+' tip to tip.'+(hd>0?' The hole is not shown in 3D.':'')}}};
 }
-SH.splate={n:'Star plate',b:splate,f:[['sn','Number of points (3 to 16)',5,'i','N'],['sm','The size you type is',STAR_SZ,0,''],['sz','Size of the star',30,0,'D'],['sr','How pointy?',STAR_SR,0,''],['ir','Inner ratio (inner size divided by outer size)',0.382,'a',''],['idm','Inner size (across the inner corners)',11.5,0,'d'],['rot','Turn the star (degrees, 0 = one point straight up)',0,'a',''],['hd','Hole in the middle (0 = no hole)',0,0,'H']],
+SH.splate={n:'Star plate',b:splate,f:[['sn','Number of points (3 to 16)',5,'i','N'],['sm','The size you type is',STAR_SZ,0,''],['sz','Size of the star',30,0,'D'],['sr','How pointy?',STAR_SR,0,''],['ir','Inner ratio (inner size divided by outer size)',0.382,'a',''],['idm','Inner size (across the inner corners)',11.5,0,'d'],['rot','Turn the star (degrees, 0 = one point straight up)',0,'a',''],['hd','Hole in the middle (0 = no hole)',0,0,'H'],
+  ['mk','How to make it',['Flat star plate (cut from the sheet)','Star dish / star pyramid: the points fold up (one sheet)'],0,''],['jt','Seam where the points meet (dish)',['Overlap tab (tack, spot weld or rivet)','Butt weld (no tabs)','Folded-in tab (tab bent in 90 degrees)'],0,''],['tw','Seam tab width',1.5,0,''],['ri','Inside bend radius (0 = same as the metal thickness)',0,0,''],['kf','Bend allowance factor K (0.5 = bends at the middle of the metal; 0.33 for a tight bend)',0.5,'a','']],
  e:[['eA','Extra on the outside edges (all the way round)',0,0,'A'],['eB','Hole edge (hole gets smaller)',0,0,'B']],
  z:fig('<path d="M75 8L86 36L116 36L92 54L101 84L75 66L49 84L58 54L34 36L64 36Z"/><circle cx="75" cy="46" r="7"/>')};
 function fld(f,edgeF){
@@ -4894,7 +5214,7 @@ function svgBody(exp,H,ts){
   var s='',Y=function(y){return f4(H-y)};
   P.forEach(function(p){
     if(p.t==='l'||p.t==='c'||p.t==='a'){
-      var c=exp?HEX[p.l]:(colorOn()&&p.k!=null&&p.l!=='NET'?PAL[p.k]:COL[p.l]),base=' fill="none" stroke="'+c+'" stroke-width="'+(exp?'0.25':'1.5')+'"'+(p.l==='NET'?' stroke-dasharray="'+(exp?'3 2':'5 3')+'"':'')+(exp?'':' vector-effect="non-scaling-stroke"');
+      var c=exp?HEX[p.l]:(colorOn()&&p.k!=null&&p.l!=='NET'?PAL[p.k]:COL[p.l]),base=' fill="none" stroke="'+c+'" stroke-width="'+(exp?'0.25':'1.5')+'"'+(p.l==='NET'?' stroke-dasharray="'+(p.fd==='down'?(exp?'6 1.5 1 1.5':'10 3 2 3'):p.fd==='up'?(exp?'1.5 1.5':'3 3'):(exp?'3 2':'5 3'))+'"':'')+(exp?'':' vector-effect="non-scaling-stroke"');
       if(p.t==='l'){var xl='x1="'+f4(p.x1)+'" y1="'+Y(p.y1)+'" x2="'+f4(p.x2)+'" y2="'+Y(p.y2)+'"';
         if(p.ed&&!exp&&XEHL&&XEHL.indexOf(p.ed)>=0)s+='<line '+xl+' fill="none" stroke="var(--acc)" stroke-width="7" stroke-opacity=".35" stroke-linecap="round" vector-effect="non-scaling-stroke" style="pointer-events:none"/>';
         s+='<line '+xl+base+'/>';
@@ -4907,7 +5227,7 @@ function svgBody(exp,H,ts){
       else if(p.t==='x')s+=xSvg(p,ts,H);
       else if(p.t==='f'){if(colorOn()&&p.k!=null)s+='<polygon points="'+p.pts.map(function(q){return f4(q[0])+','+Y(q[1])}).join(' ')+'" fill="'+PAL[p.k]+'" fill-opacity=".32" stroke="none"/>'}
       else if(p.t==='g'){var gs=String(p.s||''),gr=ts*(gs.length>2?.95:gs.length>1?.8:.65);s+='<circle cx="'+f4(p.x)+'" cy="'+Y(p.y)+'" r="'+f4(gr)+'" fill="'+(colorOn()&&p.ci!=null?PAL[p.ci]:'var(--acc)')+'" stroke="#fff" stroke-width="'+f4(ts*.08)+'"/><text x="'+f4(p.x)+'" y="'+Y(p.y)+'" dy="'+f4(ts*.3)+'" font-size="'+f4(ts*(gs.length>2?.78:.95))+'" font-weight="700" text-anchor="middle" fill="#fff" style="pointer-events:none">'+esc(gs)+'</text>'}
-      else if(p.t==='b')s+=(p.ed?'<g class="eb" data-e="'+esc(p.ed)+'" style="cursor:pointer">':'')+'<circle cx="'+f4(p.x)+'" cy="'+Y(p.y)+'" r="'+f4(ts*.62)+'" fill="var(--acc)"'+(p.ed&&XEHL&&XEHL.indexOf(p.ed)>=0?' stroke="var(--ink)" stroke-width="'+f4(ts*.18)+'"':'')+'/><text x="'+f4(p.x)+'" y="'+Y(p.y)+'" dy="'+f4(ts*.22)+'" font-size="'+f4(ts*.8)+'" font-weight="700" text-anchor="middle" fill="#fff"'+(p.ed?' style="pointer-events:none"':'')+'>'+p.s+'</text>'+(p.ed?'</g>':'');
+      else if(p.t==='b')s+=(p.ed?'<g class="eb" data-e="'+esc(p.ed)+'" style="cursor:pointer">':'<g class="bb" data-b="'+esc(p.s)+'">')+'<circle cx="'+f4(p.x)+'" cy="'+Y(p.y)+'" r="'+f4(ts*.62)+'" fill="var(--acc)"'+(p.ed&&XEHL&&XEHL.indexOf(p.ed)>=0?' stroke="var(--ink)" stroke-width="'+f4(ts*.18)+'"':'')+'/><text x="'+f4(p.x)+'" y="'+Y(p.y)+'" dy="'+f4(ts*.22)+'" font-size="'+f4(ts*.8)+'" font-weight="700" text-anchor="middle" fill="#fff"'+(p.ed?' style="pointer-events:none"':'')+'>'+p.s+'</text></g>';
       else if(p.t==='n')s+='<text x="'+f4(p.x)+'" y="'+Y(p.y)+'" font-size="'+f4(ts*.9)+'" text-anchor="'+(p.al==='s'?'start':'middle')+'" fill="var(--mut)">'+esc(p.s)+'</text>';
       else if(p.t==='t')s+='<text x="'+f4(p.x)+'" y="'+Y(p.y)+'" font-size="'+f4(p.h)+'" fill="var(--mut)" opacity=".6">'+esc(p.s)+'</text>';
     }
@@ -4932,15 +5252,64 @@ function svgFile(){
   var g=bbox(false),w=g[2],h=g[3];
   return '<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="'+f4(w)+'mm" height="'+f4(h)+'mm" viewBox="0 0 '+f4(w)+' '+f4(h)+'">'+svgBody(true,h,0)+'</svg>';
 }
+/* ===== TASK-Z F BEGIN: holes and cut-outs: dimensions on the pattern + coordinate table from the datum ===== */
+var HOLEL=[];
+/* a hole = a HOLES circle, or a CUT circle that lies strictly inside its part (not the outline). Datum = lower-left corner of the part's bounding box. */
+function holeScan(){
+  var out=[],parts=PARTS.length?PARTS:[{n:'Part',i0:0,i1:P.length}];
+  parts.forEach(function(pt,pi){
+    var cs=[],x0=1e18,y0=1e18,x1=-1e18,y1=-1e18,k,p;
+    for(k=pt.i0;k<pt.i1&&k<P.length;k++){p=P[k];if(!p)continue;
+      if(p.t==='l'&&(p.l==='CUT'||p.l==='NET')&&p.l==='CUT'){x0=Math.min(x0,p.x1,p.x2);x1=Math.max(x1,p.x1,p.x2);y0=Math.min(y0,p.y1,p.y2);y1=Math.max(y1,p.y1,p.y2)}
+      else if(p.t==='c'&&p.l!=='NET'&&p.l!=='HOLES'){cs.push(p)}
+      else if(p.t==='a'&&p.l!=='NET'){x0=Math.min(x0,p.cx-p.r);x1=Math.max(x1,p.cx+p.r);y0=Math.min(y0,p.cy-p.r);y1=Math.max(y1,p.cy+p.r)}}
+    var outer=cs.filter(function(c){return true});
+    /* outline circles extend the box; an inner CUT circle is a hole when it does not touch the box of everything else */
+    var big=null;cs.forEach(function(c){if(!big||c.r>big.r)big=c});
+    if(big&&x0>1e17){x0=big.cx-big.r;x1=big.cx+big.r;y0=big.cy-big.r;y1=big.cy+big.r}
+    else if(big){x0=Math.min(x0,big.cx-big.r);x1=Math.max(x1,big.cx+big.r);y0=Math.min(y0,big.cy-big.r);y1=Math.max(y1,big.cy+big.r)}
+    var hs=[];
+    for(k=pt.i0;k<pt.i1&&k<P.length;k++){p=P[k];if(!p||p.t!=='c')continue;
+      if(p.l==='HOLES')hs.push(p);
+      else if(p.l==='CUT'&&p!==big&&p.cx-p.r>x0+1e-6&&p.cx+p.r<x1-1e-6&&p.cy-p.r>y0+1e-6&&p.cy+p.r<y1-1e-6)hs.push(p)}
+    if(!hs.length||x0>1e17){return}
+    hs.forEach(function(c){c.hole=1});
+    out.push({part:pt.n,pi:pi,x0:x0,y0:y0,x1:x1,y1:y1,holes:hs.map(function(c,j){return {n:j+1,x:c.cx-x0,y:c.cy-y0,d:2*c.r,c:c}})})});
+  return out;
+}
+function holePost(){
+  HOLEL=[];if(!P.length)return;var hs=holeScan();if(!hs.length)return;HOLEL=hs;
+  var un=$('unit').value,tot=0;
+  hs.forEach(function(pt,qi){
+    var w=pt.x1-pt.x0,h=pt.y1-pt.y0,ds=Math.max(w,h)*.04,xs=[],ys=[],tol=1e-4;
+    pt.holes.forEach(function(q){tot++;if(!xs.some(function(v){return Math.abs(v-q.x)<tol}))xs.push(q.x);if(!ys.some(function(v){return Math.abs(v-q.y)<tol}))ys.push(q.y);
+      note(q.c.cx+q.c.r*1.15+ds*.15,q.c.cy+q.c.r*1.15,'H'+q.n)});
+    xs.sort(function(a,b){return a-b});ys.sort(function(a,b){return a-b});
+    var cx=function(i){return pt.x0+(i<0?0:xs[i])};
+    if(xs.length<=12){var prev=0;xs.forEach(function(xv,i){dim(pt.x0+prev,pt.y0,pt.x0+xv,pt.y0,-(ds*3.3),fmt(xv-prev));prev=xv})}
+    if(ys.length<=12){var prevY=0;ys.forEach(function(yv,i){dim(pt.x0,pt.y0+prevY,pt.x0,pt.y0+yv,ds*3.3,fmt(yv-prevY));prevY=yv})}
+    var dg={};pt.holes.forEach(function(q){var k=fmt(q.d);dg[k]=(dg[k]||0)+1});
+    note(pt.x0+w/2,pt.y1+ds*2.2,Object.keys(dg).map(function(k){return dg[k]+' x \u00d8 '+k}).join(', ')+' (datum: lower-left corner)')});
+  KEY.push(['Holes and cut-outs',tot+' (see the hole table; sizes from the lower-left corner of each part)',1]);
+  var td='padding:5px 8px;border-bottom:1px solid var(--line);text-align:left',t='<div style="overflow-x:auto;margin-top:12px"><b>Hole table</b> <span class="mut">centre measured from the lower-left corner of the part</span><table style="width:100%;border-collapse:collapse;font-size:14px"><tr><th style="'+td+'">Part</th><th style="'+td+'">Hole</th><th style="'+td+'">Across (x)</th><th style="'+td+'">Up (y)</th><th style="'+td+'">Diameter</th><th style="'+td+'">Spacing to the previous hole in the row</th></tr>';
+  hs.forEach(function(pt){var rows={};pt.holes.forEach(function(q){var k=q.y.toFixed(3);(rows[k]=rows[k]||[]).push(q)});
+    Object.keys(rows).forEach(function(k){rows[k].sort(function(a,b){return a.x-b.x});rows[k].forEach(function(q,i){q.sp=i?q.x-rows[k][i-1].x:null})});
+    pt.holes.forEach(function(q){t+='<tr><td style="'+td+'">'+esc(pt.part)+'</td><td style="'+td+'"><b>H'+q.n+'</b></td><td style="'+td+'">'+fmt(q.x)+' '+un+'</td><td style="'+td+'">'+fmt(q.y)+' '+un+'</td><td style="'+td+'">\u00d8 '+fmt(q.d)+' '+un+'</td><td style="'+td+'">'+(q.sp!=null?fmt(q.sp)+' '+un:'-')+'</td></tr>'})});
+  OUTX=(OUTX||'')+t+'</table></div>';
+}
+/* ===== TASK-Z F END ===== */
 function render(){
   SHOWSTRIPS=false;P=[];PARTS=[];TCAP=0;KEY=[];BARS=[];BSTEP=[];BCHK=[];FILLINFO=null;ASM=null;CK=null;PL=[];M3=null;VIS=null;OUTX='';XE=null;PTAB=null;BOXINFO=null;
   BENDS=[];SLAT=null;if(typeof s3Pre==='function')s3Pre();if(isBar())MATS=[curMat()];
   if(isBar()&&matErr()){GW=0;$('sv').innerHTML='';$('out').textContent=matErr();pinfo();mat();return}
   SH[$('shape').value].b();
+  if(!isBar()||$('shape').value==='draw'){try{holePost()}catch(e){console.error('holePost',e)}}
   if(isBar()&&$('shape').value!=='draw'&&BARS.length)finishBars();
   if(window.m3Hook)m3Hook();
   if(!P.some(function(p){return p.t==='l'||p.t==='a'||p.t==='c'})){GW=0;$('sv').innerHTML='';$('out').textContent=MODE==='draw'?'Nothing to build yet. Draw a shape in the Sketch tab, or pick a ready-made one in step 1.':(window.STARI&&STARI.err&&$('shape').value==='star'?STARI.err:S3&&S3.err&&$('shape').value==='star3d'?S3.err:'Enter valid dimensions.');pinfo();mat();return}
-  var g=bbox(false);try{slatPost(g)}catch(e){console.error('slatPost',e)}shift(-g[0],-g[1]);g=bbox(false);
+  var g=bbox(false);try{slatPost(g)}catch(e){console.error('slatPost',e)}
+  SKX=[];if(MODE==='draw'){try{SKX=P.filter(function(p){return p.t==='x'&&p.sl}).map(function(p){return {t:'x',sl:1,ops:JSON.parse(JSON.stringify(p.ops))}})}catch(e){}}
+  shift(-g[0],-g[1]);g=bbox(false);
   var w=g[2],h=g[3],ts=Math.min(Math.max(w,h)*.04,TCAP||1e9),f=bbox(true),m=ts*3;GW=w;GH=h;TS=ts;VB=[f[0]-m,h-f[3]-m,f[2]-f[0]+2*m,f[3]-f[1]+2*m];
   $('sv').setAttribute('viewBox',VB.map(f4).join(' '));
   $('sv').innerHTML=svgBody(false,h,ts);
@@ -5045,7 +5414,7 @@ function drawPat(doc,M,sc,lw,dsh,col){
     if(p.t!=='l'&&p.t!=='a'&&p.t!=='c')return;
     var net=p.l==='NET',cc=col?(net?col.net:p.l==='HOLES'?col.hole:col.cut):(net?[90,90,90]:[0,0,0]);
     if(colorOn()&&p.k!=null&&!net)cc=hex2rgb(PAL[p.k]);
-    doc.setDrawColor(cc[0],cc[1],cc[2]);doc.setLineDashPattern(net?[2*ds,1.5*ds]:[],0);doc.setLineWidth((net?.25:.35)*lw);
+    doc.setDrawColor(cc[0],cc[1],cc[2]);doc.setLineDashPattern(net?(p.fd==='down'?[4*ds,1.2*ds,.8*ds,1.2*ds]:p.fd==='up'?[1.2*ds,1.2*ds]:[2*ds,1.5*ds]):[],0);doc.setLineWidth((net?.25:.35)*lw);
     if(p.t==='l'){a=M(p.x1,p.y1);b=M(p.x2,p.y2);doc.line(a[0],a[1],b[0],b[1])}
     else if(p.t==='c'){q=M(p.cx,p.cy);doc.circle(q[0],q[1],p.r*sc,'S')}
     else{var sw=Math.abs(p.a1-p.a0)*Math.PI/180,n=Math.min(3000,Math.max(8,Math.ceil(sw/(2*Math.acos(Math.max(-1,1-.01/p.r)))))),r0=p.a0*Math.PI/180;
@@ -5166,7 +5535,7 @@ async function saveGuide(){
   if(!WBS&&M3&&window.view3d&&v3has())try{m3Overview(doc,c,W,H,M,job,function(t){return newPage(t)},bp)}catch(e){console.error('overview page',e)}
   if(!WBS&&bar&&PL.length)partsPage(doc,c,W,H,M,job,un,function(t){return newPage(t)});
   if(!WBS&&bar&&SLAT)try{slatGuidePage(doc,c,W,H,M,job,un,function(t){return newPage(t)})}catch(e){console.error('slat page',e)}
-  if(M3&&M3.steps&&M3.steps.length&&window.view3d&&!visualSteps().length)try{m3Pages(doc,c,W,H,M,job,function(t){return newPage(t)},bp)}catch(e){}
+  if(M3&&M3.steps&&M3.steps.length&&window.view3d&&(!$('g3d')||$('g3d').checked)&&(!visualSteps().length||WBS))try{m3Pages(doc,c,W,H,M,job,function(t){return newPage(t)},bp)}catch(e){}
   // ---------- sheet 2: how to make it
   var G=(bar||BSTEP.length)?{S:BSTEP,C:BCHK}:guideSteps(),cw2=W-2*M-rcW-22;
   function newPage(title){doc.addPage([W,H],'l');gframe(doc,W,H,c);gtx(doc,c,14,1,'acc');doc.text(title,M+6,M+11);return M+20}
@@ -5207,11 +5576,13 @@ async function saveGuide(){
       G.bins.slice(0,14).forEach(function(b,bi){
         if(by>H-M-14){by=newPage('BARS TO BUY (continued)')}
         doc.setDrawColor(c.line[0],c.line[1],c.line[2]);doc.setLineWidth(.3);doc.setLineDashPattern([],0);doc.rect(x0,by,LM.SL*s4,7);
-        gtx(doc,c,6.5,0,'mut');doc.text('Bar '+(bi+1),x0,by-1);var px=LM.trim;
+        gtx(doc,c,6.5,0,'mut');doc.text('Bar '+(bi+1)+'   offcut '+fmt(Math.max(0,b.off||0))+' '+un,x0,by-1);
         b.pl.forEach(function(p){var col=colorOn()?hex2rgb(PAL[p.g.ci]):null;
           if(col){var k=.4,bg=c.bg;doc.setFillColor(Math.round(col[0]*k+bg[0]*(1-k)),Math.round(col[1]*k+bg[1]*(1-k)),Math.round(col[2]*k+bg[2]*(1-k)))}
-          doc.setDrawColor(c.cut[0],c.cut[1],c.cut[2]);doc.setLineWidth(.2);doc.rect(x0+px*s4,by,p.len*s4,7,col?'FD':'S');
-          var lab=pt(p.g.id+' '+fmt(p.len));gtx(doc,c,7,0,'txt');if(p.len*s4>doc.getTextWidth(lab)+2)doc.text(lab,x0+(px+p.len/2)*s4-doc.getTextWidth(lab)/2,by+4.6);else{var l2=pt(p.g.id);if(p.len*s4>doc.getTextWidth(l2)+1)doc.text(l2,x0+(px+p.len/2)*s4-doc.getTextWidth(l2)/2,by+4.6)}px+=p.len+LM.kerf});
+          doc.setDrawColor(c.cut[0],c.cut[1],c.cut[2]);doc.setLineWidth(.2);
+          var X0=x0+(LM.trim+p.x)*s4,X1=x0+(LM.trim+p.xr)*s4,l0=p.kL*7,l1=p.kR*7,ln_=Math.abs(l0)+Math.abs(l1),ls=ln_>3?3/ln_:1;l0*=ls;l1*=ls;
+          doc.lines([[X1-X0,0],[l1,7],[X0+l0-X1-l1,0]],X0,by,[1,1],col?'FD':'S',true);
+          var lab=pt(p.g.id+(p.rot?' (turned) ':' ')+fmt(p.len));gtx(doc,c,7,0,'txt');var mx=(X0+X1)/2+(l0+l1)/4;if(X1-X0>doc.getTextWidth(lab)+2)doc.text(lab,mx-doc.getTextWidth(lab)/2,by+4.6);else{var l2=pt(p.g.id);if(X1-X0>doc.getTextWidth(l2)+1)doc.text(l2,mx-doc.getTextWidth(l2)/2,by+4.6)}});
         by+=13});
       if(G.bins.length>14){gtx(doc,c,7,0,'mut');doc.text('+ '+(G.bins.length-14)+' more bars cut the same way',x0,by);by+=6}
     });
@@ -5444,6 +5815,52 @@ function polyNormal(pts){ // Newell
 }
 function centroid(pts){var s=[0,0,0];pts.forEach(function(p){s=add(s,p)});return mul(s,1/pts.length)}
 
+/* ===== TASK-Z COPE BEGIN: fish-mouth ends of round tubes that butt on another round tube ===== */
+/* mating = {a:[..],b:[..],r:mm} axis segment + radius of the tube that is hit. S = start point on the bar axis (the far end), dir = unit direction towards the coped end,
+   L = bar length. For every ring direction returns the distance from S along dir where the tube surface first meets the mating cylinder (entering root), and dc for the axis. */
+function copeRay(mt,S,dir,ring,r,L){
+  var ua=sub(mt.b,mt.a),Lu=len(ua),uo=mul(ua,1/Lu),d=[],i,dc=L;
+  function root(p0){
+    var q=sub(p0,mt.a),qp=sub(q,mul(uo,dot(q,uo))),dp=sub(dir,mul(uo,dot(dir,uo))),A2=dot(dp,dp),B2=dot(qp,dp),C2=dot(qp,qp)-mt.r*mt.r;
+    if(A2<1e-12)return null;var D=B2*B2-A2*C2;if(D<0)return null;
+    return (-B2-Math.sqrt(D))/A2}
+  for(i=0;i<ring.length;i++){var t=root(add(S,mul(ring[i],r)));d.push(t==null?L:t)}
+  var tc=root(S);dc=tc==null?L:tc;
+  return {d:d,dc:dc}
+}
+/* finds, for every round bar end, the round tube it butts against (axes cross, the end sits on the other tube's surface) and stores b.cope=[end a, end b] */
+V.copeJoints=function(M){
+  var bars=(M&&M.bars)||[];
+  var rb=bars.filter(function(b){return (b.round||!(b.h>0))&&b.w>0});
+  rb.forEach(function(b){
+    var L=len(sub(b.b,b.a));if(L<1e-6)return;var u=mul(sub(b.b,b.a),1/L),r=b.w/2,cp=[null,null];
+    [0,1].forEach(function(end){
+      var E=end?b.b:b.a;
+      rb.forEach(function(o){
+        if(o===b||cp[end])return;
+        var Lo=len(sub(o.b,o.a));if(Lo<1e-6)return;var uo=mul(sub(o.b,o.a),1/Lo),ro=o.w/2;
+        var cr=cross(u,uo),sn=len(cr);if(sn<.2)return;
+        if(r>ro+1e-6)return;
+        var q=sub(E,o.a),s=dot(q,uo),dist=len(sub(q,mul(uo,s)));
+        if(Math.abs(dist-ro)>.02*ro+.05)return;                       /* the end point sits on the other tube's surface */
+        if(Math.abs(dot(q,mul(cr,1/sn)))>.05*ro+.05)return;            /* the two axes cross (a real T, not skew) */
+        if(s<-.5*ro||s>Lo+.5*ro)return;
+        /* the bar must come from outside the mating tube: its other end is further from that axis */
+        var F=end?b.a:b.b,qf=sub(F,o.a),df=len(sub(qf,mul(uo,dot(qf,uo))));if(df<ro)return;
+        cp[end]={a:o.a,b:o.b,r:ro,id:o.id}})
+    });
+    if(cp[0]||cp[1])b.cope=cp;else delete b.cope});
+};
+/* extra length a coped end needs over the touch-to-touch length: the longest point of the cut */
+V.copeExtra=function(b,end){
+  if(!b.cope||!b.cope[end])return 0;
+  var L=len(sub(b.b,b.a)),u=mul(sub(b.b,b.a),1/L),up=nrm(b.up||[0,0,1]);if(Math.abs(dot(u,up))>0.97)up=Math.abs(u[0])<0.9?[1,0,0]:[0,1,0];
+  var eh=nrm(sub(up,mul(u,dot(up,u)))),ew=nrm(cross(u,eh)),ring=[],i;
+  for(i=0;i<72;i++){var t=i/72*Math.PI*2;ring.push(add(mul(ew,Math.cos(t)),mul(eh,Math.sin(t))))}
+  var S=end?b.a:b.b,dir=end?u:mul(u,-1),c=copeRay(b.cope[end],S,dir,ring,b.w/2,L),mx=0;
+  c.d.forEach(function(x){if(x-L>mx)mx=x-L});return mx;
+};
+/* ===== TASK-Z COPE END ===== */
 /* Bar -> polygons. Section: w across (horizontal), h deep (vertical) unless bar.up given. h==0 or bar.round -> round tube of diameter w. */
 function barPolys(b,col){
   var a=b.a,e=b.b,d=sub(e,a),L=len(d);if(L<1e-9)return [];
@@ -5473,11 +5890,17 @@ function barPolys(b,col){
     }
     out.push({pts:ra.slice(),n:mul(u,-1),solid:true});out.push({pts:rb.slice().reverse(),n:u,solid:true});
   }else{
-    var N=12,r=w/2,ring=[],dirs=[];
+    var cpo=b.cope&&(b.cope[0]||b.cope[1])?b.cope:null,N=cpo?72:12,r=w/2,ring=[],dirs=[];
     for(i=0;i<N;i++){var t=i/N*Math.PI*2,dd=add(mul(ew,Math.cos(t)),mul(eh,Math.sin(t)));dirs.push(dd);ring.push(dd)}
     var A=ring.map(function(dd){return add(a,mul(dd,r))}),B=ring.map(function(dd){return add(e,mul(dd,r))});
-    for(i=0;i<N;i++){var j2=(i+1)%N;out.push({pts:[A[i],A[j2],B[j2],B[i]],n:nrm(add(dirs[i],dirs[j2])),solid:true,smooth:true,ei:i,eN:N,a:A[i],b:B[i]})}
-    out.push({pts:A.slice(),n:mul(u,-1),solid:true});out.push({pts:B.slice().reverse(),n:u,solid:true});
+    var cA=null,cB=null;
+    if(cpo){ /* cope (fish-mouth): each ring point slides along the bar until it meets the mating tube */
+      if(cpo[0]){var c0=copeRay(cpo[0],e,mul(u,-1),ring,r,L);A=ring.map(function(dd,k){return add(a,add(mul(dd,r),mul(u,L-c0.d[k])))});cA=add(a,mul(u,L-c0.dc))}
+      if(cpo[1]){var c1=copeRay(cpo[1],a,u,ring,r,L);B=ring.map(function(dd,k){return add(a,add(mul(dd,r),mul(u,c1.d[k])))});cB=add(a,mul(u,c1.dc))}
+    }
+    for(i=0;i<N;i++){var j2=(i+1)%N;out.push({pts:[A[i],A[j2],B[j2],B[i]],n:nrm(add(dirs[i],dirs[j2])),solid:true,smooth:true,ei:i,eN:N,a:A[i],b:B[i],sil:cpo?(i%6===0):true})}
+    if(cA){for(i=0;i<N;i++){var j3=(i+1)%N,tp=[cA,A[i],A[j3]];out.push({pts:tp,n:nrm(cross(sub(tp[1],tp[0]),sub(tp[2],tp[0]))),solid:true,cope:1,smooth:true,sil:false})}}else out.push({pts:A.slice(),n:mul(u,-1),solid:true});
+    if(cB){for(i=0;i<N;i++){var j4=(i+1)%N,tq=[cB,B[j4],B[i]];out.push({pts:tq,n:nrm(cross(sub(tq[1],tq[0]),sub(tq[2],tq[0]))),solid:true,cope:1,smooth:true,sil:false})}}else out.push({pts:B.slice().reverse(),n:u,solid:true});
   }
   return out;
 }
@@ -5643,7 +6066,7 @@ V.build=function(M,o){
       var eh=nrm(sub(up,mul(u,dot(up,u)))),ew=nrm(cross(u,eh));
       var t=ii/N*Math.PI*2,dir=add(mul(ew,Math.cos(t)),mul(eh,Math.sin(t)));
       var fa=dot(dir,vd(pBar.a));
-      if(Math.abs(fa)<0.34){ // near the silhouette
+      if(Math.abs(fa)<0.34&&g.q.sil!==false){ // near the silhouette
         var sa=S(proj(c,add(g.q.a,p.off))),sb=S(proj(c,add(g.q.b,p.off)));
         items.push({k:'line',x1:r1(sa[0]),y1:r1(sa[1]),x2:r1(sb[0]),y2:r1(sb[1]),stroke:EDGE,sw:1.1,op:st==='ghost'?.2:1});
       }
@@ -6189,21 +6612,21 @@ function m3Rods(id,pts,closed,w,z,B){var g='g'+(++M3G),n=pts.length,i,m=closed?n
   for(i=0;i<m;i++){var a=pts[i],b=pts[(i+1)%n];if(Math.hypot(a[0]-b[0],a[1]-b[1])<1e-6)continue;B.push({id:id,a:[a[0],a[1],z],b:[b[0],b[1],z],w:w,h:0,round:true,grp:g})}}
 /* ===== TASK-T 3D: true-section bars (mitred sweeps) ===== */
 /* one straight bar with section 'sec' (CCW, x = to the left of A->B, y = up), end cuts given as plan directions through the end points (null = square) */
-function m3Bar(id,A,B,sec,s0,cdA,cdB,F){
+function m3Bar(id,A,B,sec,s0,cdA,cdB,F,z0){z0=z0||0;
   var dx=B[0]-A[0],dy=B[1]-A[1],L=Math.hypot(dx,dy);if(L<1e-9||!sec||sec.length<3)return;
   var d=[dx/L,dy/L],nl=[-d[1],d[0]],g='g'+(++M3G),n=sec.length,RA=[],RB=[],i;
   function kOf(cd){if(!cd)return 0;var a=cd[0]*d[0]+cd[1]*d[1],b=cd[0]*nl[0]+cd[1]*nl[1];return Math.abs(b)<1e-9?0:a/b}
   var kA=kOf(cdA),kB=kOf(cdB);
   sec.forEach(function(q){var lat=q[0]+s0;
-    RA.push([A[0]+nl[0]*lat+d[0]*lat*kA,A[1]+nl[1]*lat+d[1]*lat*kA,q[1]]);
-    RB.push([B[0]+nl[0]*lat+d[0]*lat*kB,B[1]+nl[1]*lat+d[1]*lat*kB,q[1]])});
+    RA.push([A[0]+nl[0]*lat+d[0]*lat*kA,A[1]+nl[1]*lat+d[1]*lat*kA,q[1]+z0]);
+    RB.push([B[0]+nl[0]*lat+d[0]*lat*kB,B[1]+nl[1]*lat+d[1]*lat*kB,q[1]+z0])});
   for(i=0;i<n;i++){var j=(i+1)%n,ex=sec[j][0]-sec[i][0],ey=sec[j][1]-sec[i][1];if(Math.abs(ex)+Math.abs(ey)<1e-9)continue;
     F.push({id:id,pts:m3o([RA[i],RA[j],RB[j],RB[i]],[nl[0]*ey,nl[1]*ey,-ex]),color:null,solid:true,grp:g,seam:true})}
   F.push({id:id,pts:m3o(RA.slice(),[-d[0],-d[1],0]),color:null,solid:true,grp:g,seam:true});
   F.push({id:id,pts:m3o(RB.slice(),[d[0],d[1],0]),color:null,solid:true,grp:g,seam:true});
 }
 /* a plan polyline swept with the section, corners mitred exactly. idf(i) = id of segment i */
-function m3Sweep(idf,pts,closed,sec,s0,F){
+function m3Sweep(idf,pts,closed,sec,s0,F,z0){
   var P=[],i;pts.forEach(function(q){var l=P[P.length-1];if(!l||Math.hypot(q[0]-l[0],q[1]-l[1])>1e-6)P.push([q[0],q[1]])});
   if(closed&&P.length>2){var f=P[0],l=P[P.length-1];if(Math.hypot(f[0]-l[0],f[1]-l[1])<1e-6)P.pop()}
   var n=P.length;if(n<2)return;
@@ -6211,8 +6634,9 @@ function m3Sweep(idf,pts,closed,sec,s0,F){
   function cdAt(k){var h0=closed||k>0,h1=closed||k<n-1;if(!(h0&&h1))return null;
     var d0=dir(P[(k-1+n)%n],P[k]),d1=dir(P[k],P[(k+1)%n]),c=[-d0[1]-d1[1],d0[0]+d1[0]];return Math.hypot(c[0],c[1])<1e-6?null:c}
   var segs=closed?n:n-1;
-  for(i=0;i<segs;i++)m3Bar(idf(i),P[i],P[(i+1)%n],sec,s0,cdAt(i),cdAt((i+1)%n),F);
+  for(i=0;i<segs;i++)m3Bar(idf(i),P[i],P[(i+1)%n],sec,s0,cdAt(i),cdAt((i+1)%n),F,z0);
 }
+
 /* ===== TASK-T 3D END ===== */
 function m3Strip(id,pts,closed,mt,w,F,B){if(mt.prof)m3Sweep(function(){return id},pts,closed,mt.prof.poly,-mt.prof.w/2,F);else if(mt.round)m3Rods(id,pts,closed,w,mt.d/2,B);else m3Band(id,pts,w,closed,0,mt.d,F)}
 function m3Arc(cx,cy,r,a0,a1,step){var n=Math.max(2,Math.ceil(Math.abs(a1-a0)/(step||6))),o=[],i;for(i=0;i<=n;i++){var a=(a0+(a1-a0)*i/n)*Math.PI/180;o.push([cx+r*Math.cos(a),cy+r*Math.sin(a)])}return o}
@@ -6224,13 +6648,14 @@ function m3Fill(F,B,zc,fillIds){
     if(b.k==='hub'&&b.Ld>0){
       var tg=P.filter(function(p){return p.t==='g'&&p.k==='hub'})[0];if(!tg)return;
       var Dc=b.Ld/Math.PI,pts=m3Arc(tg.x,tg.y,Dc/2,0,360,6);pts.pop();
-      if(mt.round)m3Rods('hub',pts,true,mt.w,zc,B);else m3Band('hub',pts,mt.w,true,zc-mt.d/2,zc+mt.d/2,F);
+      if(mt.round)m3Rods('hub',pts,true,mt.w,zc,B);else if(mt.prof)m3Sweep(function(){return 'hub'},pts,true,mt.prof.poly,-mt.prof.w/2,F,zc-mt.d/2);else m3Band('hub',pts,mt.w,true,zc-mt.d/2,zc+mt.d/2,F);
       fillIds.hub=1;return;
     }
     if(!b.geo||(b.n!=='Slat'&&b.n!=='Spoke'))return;
     var f=P.filter(function(p){return p.t==='f'&&p.kk===b.k})[0];if(!f||f.pts.length<4)return;
     var q=f.pts;
     if(mt.round)B.push({id:b.k,a:[(q[0][0]+q[3][0])/2,(q[0][1]+q[3][1])/2,zc],b:[(q[1][0]+q[2][0])/2,(q[1][1]+q[2][1])/2,zc],w:mt.w,h:0,round:true,grp:'g'+(++M3G)});
+    else if(mt.prof)m3Bar(b.k,[(q[0][0]+q[3][0])/2,(q[0][1]+q[3][1])/2],[(q[1][0]+q[2][0])/2,(q[1][1]+q[2][1])/2],mt.prof.poly,-mt.prof.w/2,[q[3][0]-q[0][0],q[3][1]-q[0][1]],[q[2][0]-q[1][0],q[2][1]-q[1][1]],F,zc-mt.d/2);
     else m3Prism(b.k,q,zc-mt.d/2,zc+mt.d/2,F,false);
     fillIds[b.k]=1;
   });
@@ -6356,7 +6781,7 @@ function m3Extra(){
 }
 /* after every builder: real part letters, colours, sizes for the info card */
 function m3Finish(){
-  if(!M3)return;
+  if(!M3)return;try{view3d.copeJoints(M3)}catch(e){console.error('cope',e)}
   var pm=MATS[0]&&MATS[0].prof;if(pm)(M3.bars||[]).forEach(function(b){if(!b.round&&!b.profile&&['bframe','pyrf','cuts'].indexOf($('shape').value)>=0){b.w=pm.w;b.h=pm.d;b.profile={poly:pm.poly,w:pm.w,d:pm.d}}});
   M3.unit={k:U,n:$('unit').value};
   var byK={},byN={},info=M3.info||{},col=colorOn(),done={};
@@ -6680,9 +7105,7 @@ N.heavy=function(){
   clearTimeout(N._h);N._h=setTimeout(function(){
     try{
     var c=N.crumbTxt();$('crumb').textContent=c;
-    var pk=$('peek'),show=!wide()&&N.picked&&GW>0&&(N.step===2||N.step===3)&&!(MODE==='draw'&&N.step===2);
-    pk.classList.toggle('show',show);
-    if(show){$('pk-th').innerHTML=N.thumb(192,120);$('pk-t').textContent=(MODE==='draw'?'Drawing':SN[$('shape').value])||'Preview';$('pk-s').textContent=sizeTxt()}
+    $('peek').classList.remove('show');if(window.RP)RP.sync();
     N.keys();N.sums();N.validate();N.gvis();N.v3steps();
     if(N.step===5)N.sum5();
     }catch(e){if(window.console)console.error('N.heavy',e)}
@@ -6742,7 +7165,9 @@ N.renderSave=function(){
 N.syncSave=function(){
   var L=list();
   L.forEach(function(e){var b=document.getElementById('b-'+e.id);if(!b)return;var ok=avail(e);if(!b.classList.contains('busy'))b.disabled=!ok;var r=b.closest('.xr');if(r){r.classList.toggle('off',!ok);var sm=q('small',r);if(sm){var t=ok?(e.hint||''):(e.why||e.hint||'');if(sm.textContent!==t)sm.textContent=t}}});
-  var rc=$('rec');if(rc){var id=recId(),e=exp(id);var h=e?recHTML(e,false):'';if(rc._h!==h+id+(avail(e||{})?1:0)){rc.innerHTML=h;rc._h=h+id+(avail(e||{})?1:0)}}
+  var rc=$('rec');if(rc&&rc.innerHTML)rc.innerHTML='';
+  var rid=recId();qa2('#svs-b .xr').forEach(function(r){var is=r.dataset.x===rid&&avail(exp(rid)||{}),t=q('.rtag',r);r.classList.toggle('isrec',is);
+    if(is&&!t){var b=q('.xt b',r);if(b){var sp=document.createElement('span');sp.className='rtag';sp.textContent='Recommended';b.appendChild(sp)}}else if(!is&&t)t.remove()});
   var r5=$('rec5');if(r5&&N.step===5){var e5=exp(recId());r5.innerHTML=e5?recHTML(e5,true):''}
   try{var ps=$('pinfo-s');if(ps){var cr=GW?choose():null;ps.textContent=cr?cr.name+' '+(cr.o==='p'?'portrait':'landscape')+' \u00b7 '+cr.n+' page'+(cr.n>1?'s':''):''}}catch(x){}
   if($('svs-sub'))$('svs-sub').textContent=N.crumbTxt();
@@ -6809,9 +7234,10 @@ N.reveal=function(el){
 /* ---------- keyboard on screen: no layout jump ---------- */
 function kb(){
   var vv=window.visualViewport;if(!vv)return;
-  var h=Math.max(0,window.innerHeight-vv.height-vv.offsetTop),on=h>120&&!wide();
-  $('pane').style.setProperty('--kb',on?h+'px':'0px');document.body.classList.toggle('kbd',on);
-  if(on){var a=document.activeElement;if(a&&$('pane').contains(a)&&a.scrollIntoView)setTimeout(function(){a.scrollIntoView({block:'center'})},50)}
+  var h=Math.max(0,window.innerHeight-vv.height-vv.offsetTop),on=h>120&&(!wide()||(window.matchMedia&&matchMedia('(min-width:700px) and (max-width:999px) and (min-height:501px)').matches&&window.RP&&RP.on));
+  $('pane').style.setProperty('--kb','0px');document.body.classList.toggle('kbd',on);
+  var ap=$('app');if(on){ap.style.height=vv.height+'px';ap.style.transform='translateY('+vv.offsetTop+'px)';document.documentElement.style.setProperty('--vvh',vv.height+'px')}else{ap.style.height='';ap.style.transform=''}
+  if(on){var a=document.activeElement;if(a&&$('pane').contains(a))setTimeout(function(){if(window.RP)RP.center(a)},50)}
 }
 /* ---------- init ---------- */
 N.init=function(){
@@ -6869,7 +7295,7 @@ N.init=function(){
   window.addEventListener('resize',function(){clearTimeout(N._rz);N._rz=setTimeout(lay,80)});
   if(window.visualViewport){visualViewport.addEventListener('resize',kb);visualViewport.addEventListener('scroll',kb)}
   $('mt').oninput=function(){N.dr()};$('ref').onchange=function(){render()};
-  var _ei=edInsp;edInsp=function(){_ei();try{if(!wide()&&MODE==='draw'&&N.step===2&&(ED.sel||!msEmpty())&&!$('drw').classList.contains('open')){$('drw').classList.add('open');$('drwb').setAttribute('aria-expanded','true')}}catch(e){}};
+  var _ei=edInsp;edInsp=function(){_ei();try{if(!wide()&&!(window.matchMedia&&matchMedia('(max-height:500px) and (min-width:640px) and (orientation:landscape)').matches)&&MODE==='draw'&&N.step===2&&(ED.sel||!msEmpty())&&!$('drw').classList.contains('open')){$('drw').classList.add('open');$('drwb').setAttribute('aria-expanded','true')}}catch(e){}};
   N.renderSave();N.units();
   N.go(1);
 };
@@ -6934,6 +7360,326 @@ N.inited=false;
 N.start=function(){N.init();N.inited=true};
 })();
 /* ===== TASK-N END ===== */
+
+/* ===== TASK-X BEGIN: sticky reference panel on steps 2-3 (phone / landscape phone) ===== */
+(function(){
+var RP=window.RP={sz:'n',view:'flat',L:'',inp:null,on:false,yaw:35,pitch:28};
+var q=function(s,r){return (r||document).querySelector(s)},qa=function(s,r){return [].slice.call((r||document).querySelectorAll(s))};
+try{var _s=localStorage.getItem('pm_rp');if(_s==='n'||_s==='x'||_s==='c')RP.sz=_s;if(localStorage.getItem('pm_rpv')==='3d')RP.view='3d'}catch(e){}
+var wideX=function(){return !!(window.matchMedia&&matchMedia('(min-width:700px)').matches)};
+var tabX=function(){return !!(window.matchMedia&&matchMedia('(min-width:700px) and (max-width:999px)').matches)};
+var landX=function(){return !!(window.matchMedia&&matchMedia('(max-height:500px) and (min-width:640px) and (orientation:landscape)').matches)};
+/* ---- key figures: every field letter is a pill on a small drawing of the shape ---- */
+var r1=function(n){return Math.round(n*10)/10};
+function zp(x,y,t){var w=Math.max(27,String(t).length*10+13);return '<rect class="zr" x="'+r1(x-w/2)+'" y="'+(y-11)+'" width="'+r1(w)+'" height="22" rx="5"/><text x="'+x+'" y="'+r1(y+5.8)+'">'+t+'</text>'}
+function zg(t,ln,x,y){return '<g class="zl" data-l="'+t+'"><path class="zd" d="'+ln+'"/>'+zp(x,y,t)+'</g>'}
+function zh(a,b,y,t){return zg(t,'M'+a+' '+y+'H'+b+'M'+a+' '+(y-4)+'V'+(y+4)+'M'+b+' '+(y-4)+'V'+(y+4),(a+b)/2,y)}
+function zv(x,a,b,t){return zg(t,'M'+x+' '+a+'V'+b+'M'+(x-4)+' '+a+'H'+(x+4)+'M'+(x-4)+' '+b+'H'+(x+4),x,(a+b)/2)}
+function zf(i){return '<svg class="fig zx" viewBox="0 0 150 100" role="img" aria-label="Key to the letters on the size boxes">'+i+'</svg>'}
+var STAR='M75 8L86 36L116 36L92 54L101 84L75 66L49 84L58 54L34 36L64 36Z';
+var circ=function(cx,cy,r){return 'M'+(cx-r)+' '+cy+'a'+r+' '+r+' 0 1 0 '+2*r+' 0a'+r+' '+r+' 0 1 0 '+(-2*r)+' 0'};
+var Z={
+ cone:zf('<ellipse cx="70" cy="36" rx="20" ry="5"/><path d="M50 36L28 68M90 36L112 68M28 68A42 8 0 0 0 112 68"/>'+zh(50,90,13,'D1')+zh(28,112,88,'D2')+zv(132,36,68,'H')),
+ cyl:zf('<ellipse cx="65" cy="30" rx="30" ry="8"/><path d="M35 30V74M95 30V74M35 74A30 8 0 0 0 95 74"/>'+zh(35,95,14,'D')+zv(120,30,74,'H')),
+ box:zf('<path d="M75 10L112 22L75 34L38 22ZM38 22L20 64L75 88L130 64L112 22M75 34V88"/>'+zg('T1','M38 22L75 34',56,28)+zg('T2','M75 34L112 22',94,28)+zg('B1','M20 64L75 88',48,76)+zg('B2','M75 88L130 64',103,76)+zg('H','M38 22L20 64',24,48)),
+ frus:zf('<path d="M70 10L94 22L70 34L46 22ZM70 46L118 68L70 90L22 68ZM46 22L22 68M94 22L118 68M70 34V90"/>'+zg('S2','M46 22L70 34',57,28)+zg('S1','M22 68L70 90',46,79)+zg('H','M46 22L22 68',26,46)+zg('N','',122,16)),
+ disc:zf('<circle cx="75" cy="40" r="30"/>'+zg('D2',circ(75,40,13),75,40)+zh(45,105,86,'D1')),
+ frame:zf('<path d="M30 30H120V86H30ZM42 42H108V74H42ZM30 30L42 42M120 30L108 42M120 86L108 74M30 86L42 74"/>'+zh(30,120,13,'A')+zv(134,30,86,'B')),
+ polyf:zf('<path d="M75 12L115 34V70L75 92L35 70V34ZM75 24L105 40V64L75 80L45 64V40Z"/>'+zg('S','M75 12L115 34',95,23)+zg('N','',75,52)),
+ ring:zf('<circle cx="75" cy="40" r="32"/><circle cx="75" cy="40" r="24"/>'+zh(43,107,88,'D')),
+ bend:zf('<path d="M30 12V62A12 12 0 0 0 42 74H108A12 12 0 0 0 120 62V12M44 12V58A4 4 0 0 0 48 62H102A4 4 0 0 0 106 58V12"/>'+zg('A','M30 12V62',30,36)+zg('W','M42 74H108',75,74)+zg('B','M120 12V62',120,36)+zg('R','M44 58A4 4 0 0 0 48 62',75,50)),
+ cuts:zf('<path d="M34 20H134V30H34ZM34 42H94V52H34ZM34 64H114V74H34Z"/>'+zg('1','',16,25)+zg('2','',16,47)+zg('3','',16,69)),
+ bframe:zf('<path d="M30 30L70 18L110 30L70 42ZM30 30V74L70 86V42M110 30V74L70 86M34 30V72M106 30V72M70 42V84"/>'+zg('L','M30 30L70 42',48,37)+zg('W','M70 42L110 30',92,37)+zg('H','M30 30V74',16,62)),
+ pyrf:zf('<path d="M75 12L28 78L75 90L122 78ZM75 12V90M75 12L122 78M28 78L122 78"/>'+zg('S','M28 78L75 90',51,84)+zg('H','M75 12V90',75,50)),
+ star:zf('<path d="'+STAR+'"/><circle cx="75" cy="50" r="42" stroke-dasharray="3 3" opacity=".5"/>'+zg('D',circ(75,50,42),116,60)+zg('d',circ(75,50,18),75,68)+zg('N','',75,44)),
+ splate:zf('<path d="'+STAR+'"/><circle cx="75" cy="50" r="42" stroke-dasharray="3 3" opacity=".5"/>'+zg('D',circ(75,50,42),116,60)+zg('d',circ(75,50,18),75,75)+zg('H',circ(75,50,7),75,50)+zg('N','',75,24))
+};
+Object.keys(Z).forEach(function(k){if(SH[k])SH[k].z=Z[k]});
+/* dimension groups on the mini drawing */
+var _dimSvg=dimSvg,RPW=false;
+dimSvg=function(p,ts,H){var g=_dimSvg(p,ts,H);return RPW?'<g class="rd" data-s="'+esc(p.s)+'">'+g+'</g>':g};
+/* ---- drawing ---- */
+function box(){var m=$('rp-main');return {W:m.clientWidth,H:m.clientHeight}}
+RP.fpx=15.2;RP.z={k:1,dx:0,dy:0};RP.zsig='';RP.v=null;
+var LEGN={D1:'small arc',D2:'big arc',H:'height',D:'goes round',A:'width',B:'height',B1:'bottom length',B2:'bottom width',T1:'top length',T2:'top width',S1:'bottom side',S2:'top side'};
+function zBadges(PP,ts,H){
+  var out='',L={},add=function(x,y,t){var ls=String(t).split(' ').filter(Boolean);if(!ls.length)return;var n=String(t).length,w=ts*(.62*n+.95),h=ts*1.24;ls.forEach(function(l){L[l]=1});
+    out+='<g class="fl" data-l="'+esc(t)+'"><rect class="fr" x="'+f4(x-w/2)+'" y="'+f4(y-h/2)+'" width="'+f4(w)+'" height="'+f4(h)+'" rx="'+f4(ts*.3)+'"/><text x="'+f4(x)+'" y="'+f4(y)+'" dy="'+f4(ts*.34)+'" font-size="'+f4(ts*.95)+'">'+esc(t)+'</text></g>'};
+  PP.forEach(function(p){
+    if(p.t==='z')add(p.x,H-p.y,p.s);
+    else if(p.t==='d'&&p.zl){
+      var dx=p.x2-p.x1,dy=p.y2-p.y1,Ln=Math.hypot(dx,dy);if(Ln<1e-9)return;
+      var ux=dx/Ln,uy=dy/Ln,nx=-uy,ny=ux,o=p.off,sg=o<0?-1:1,mx=(p.x1+p.x2)/2+nx*o,my=(p.y1+p.y2)/2+ny*o;
+      var ang=Math.atan2(dy,dx)*180/Math.PI,r=-ang;if(ang>90||ang<-90)r+=180;var rr=r*Math.PI/180,cond=((nx*Math.sin(rr)+ny*Math.cos(rr))*sg<0),sd=cond?-1:1,d=ts*.9;
+      add(mx+sd*d*(-Math.sin(rr)),(H-my)+sd*d*Math.cos(rr),p.zl)}
+  });
+  var ks=Object.keys(L);RP.letters=ks;
+  return out;
+}
+RP.flat=function(){
+  var b=box(),W=b.W,H=b.H;if(W<20||H<20||!GW)return '';
+  var save=P,out='',k=RP.z.k;
+  try{
+    P=save.filter(function(p){return p.t!=='n'&&p.t!=='t'&&!(p.t==='b'&&N.step===2)}).map(function(p){if(p.t!=='d')return p;var o={},k;for(k in p)o[k]=p[k];o.s=String(p.s).replace(/^(.*?\d[\d.,]*)\s+[A-Za-z].*$/,'$1');return o});
+    var f=bbox(true),ex=f[2]-f[0],ey=f[3]-f[1],ts=TS,s=1,i,m;
+    for(i=0;i<4;i++){m=ts*1.3;s=Math.min(W/(ex+2*m),H/(ey+2*m));ts=Math.max(TS,RP.fpx/s)}
+    m=ts*1.3;var s0=Math.min(W/(ex+2*m),H/(ey+2*m)),s1=s0*k;if(k>1)ts=RP.fpx/s1;
+    var vw=W/s1,vh=H/s1,bcx=(f[0]+f[2])/2,bcy=GH-(f[1]+f[3])/2,z=RP.z,lx=k>1?Math.max(0,ex/2+m-vw*.3):0,ly=k>1?Math.max(0,ey/2+m-vh*.3):0;
+    z.dx=Math.max(-lx,Math.min(lx,z.dx));z.dy=Math.max(-ly,Math.min(ly,z.dy));
+    var vx=bcx+z.dx-vw/2,vy=bcy+z.dy-vh/2;
+    RP.v={s0:s0,s1:s1,W:W,H:H,vx:vx,vy:vy,vw:vw,vh:vh,bcx:bcx,bcy:bcy,ex:ex,ey:ey,m:m};
+    RPW=true;var body=svgBody(false,GH,ts);RPW=false;
+    body=body.replace(/<circle[^>]*stroke="#fff"[^>]*\/><text[^>]*>[^<]*<\/text>/g,'<g class="pg">$&</g>');
+    body+=zBadges(P,ts,GH);
+    out='<svg xmlns="http://www.w3.org/2000/svg" viewBox="'+[vx,vy,vw,vh].map(f4).join(' ')+'" preserveAspectRatio="xMidYMid meet" data-s="'+f4(s1)+'">'+body+'</svg>';
+  }catch(e){RPW=false;if(window.console)console.error('RP.flat',e)}
+  P=save;return out;
+};
+/* legend line under the drawing: only the letters that are really drawn */
+RP.legend=function(){
+  var lg=$('rp-leg'),sh=$('shape').value,t='';
+  if(RP.on&&RP.view==='flat'&&RP.letters&&RP.letters.length&&RP.sz!=='c'){
+    var seen={};t=RP.letters.filter(function(l){return !seen[l]&&(seen[l]=1)}).sort().map(function(l){var w=LEGN[l]||'';if(l==='H'&&sh==='cone')w='slope (height is shorter)';if(l==='D'&&sh==='cyl')w='width = round the pipe';if(l==='D1'&&sh==='cone')w='small arc';if(l==='H'&&sh==='cyl')w='height';return l+' '+w}).join(' \u00b7 ')}
+  lg.textContent=t;lg.title=t;$('rp').dataset.lg=t?'1':'0';
+};
+var dk=function(){var t=document.documentElement.dataset.theme;return t?t==='dark':!!(window.matchMedia&&matchMedia('(prefers-color-scheme:dark)').matches)};
+RP.d3=function(){
+  var b=box();if(b.W<20||b.H<20)return '';
+  try{return view3d.render(M3,{width:Math.round(b.W),height:Math.round(b.H),yaw:RP.yaw,pitch:RP.pitch,tok:dk()?V3T.dark:V3T.light,fluid:false}).replace(/<svg /,'<svg preserveAspectRatio="xMidYMid meet" ')}catch(e){if(window.console)console.error('RP.d3',e);return ''}
+};
+/* text boxes that touch: keep the important label, hide the other (badges > edge letters > sizes) */
+RP.thin=function(m,dry){
+  var els=[];qa('.fl,.bb,.pg,text.dl',m).forEach(function(e){e.classList.remove('zth');els.push({e:e,p:(e.classList.contains('hl')?5:0)+(e.classList.contains('fl')?4:e.classList.contains('bb')?3:e.classList.contains('pg')?2:1)})});
+  els.sort(function(a,b){return b.p-a.p});
+  var kept=[],n=0;
+  els.forEach(function(o){var r=o.e.getBoundingClientRect();if(r.width<1||r.height<1)return;
+    var hit=kept.some(function(q){return r.left<q.right-.5&&r.right>q.left+.5&&r.top<q.bottom-.5&&r.bottom>q.top+.5});
+    if(hit){n++;if(!dry)o.e.classList.add('zth')}else kept.push(r)});
+  return n;
+};
+RP.draw=function(){
+  var m=$('rp-main');if(!RP.on||RP.sz==='c'||!m)return;
+  var flat=!(RP.view==='3d'&&v3has()&&window.view3d),h,tries=flat?[15.2,13.5,12.6]:[15.2],i;
+  m.style.touchAction=flat?'none':'pan-y';
+  for(i=0;i<tries.length;i++){
+    RP.fpx=tries[i];h=flat?RP.flat():RP.d3();
+    if(m._h!==h){m.innerHTML=h;m._h=h}
+    if(!flat)break;
+    RP.applyHL();
+    if(!RP.thin(m,true))break;
+  }
+  if(flat)RP.thin(m,false);
+  RP.letters=flat?RP.letters:[];
+  RP.legend();
+  $('rp-zr').hidden=!(flat&&RP.z.k>1.01);
+  RP.applyHL();
+};
+RP.audit=function(){
+  if(MODE==='draw')return;
+  var z=(SH[$('shape').value]||{}).z||'',have={};z.replace(/data-l="([^"]+)"/g,function(a,b){have[b]=1});
+  qa('#fs .bd').forEach(function(b){b.classList.toggle('nob',!have[b.textContent.trim()])});
+  var bl={};P.forEach(function(p){if(p.t==='b')bl[p.s]=1});
+  qa('#es .bd,#edgex .bd').forEach(function(b){b.classList.toggle('nob',!bl[b.textContent.trim()])});
+};
+RP.sync=function(){
+  var rp=$('rp');if(!rp)return;
+  var on=!!(N.picked&&GW>0&&MODE!=='draw'&&(N.step===2||N.step===3)&&(!wideX()||landX()||tabX())),app=$('app');
+  RP.on=on;
+  var sig=($('shape').value||'')+'|'+MODE;if(sig!==RP.zsig){RP.zsig=sig;RP.z={k:1,dx:0,dy:0}}
+  if(on)app.dataset.rp='1';else delete app.dataset.rp;
+  rp.setAttribute('aria-hidden',on?'false':'true');
+  try{RP.audit()}catch(e){}
+  if(!on)return;
+  rp.dataset.sz=RP.sz;
+  var key=$('shape').value,z=(SH[key]||{}).z||'',showKey=N.step===2&&z.indexOf('data-l=')>=0,ky=$('rp-key');
+  ky.hidden=!showKey;if(ky._z!==(showKey?z:'')){ky.innerHTML=showKey?z:'';ky._z=showKey?z:''}
+  var has3=v3has();if(RP.view==='3d'&&!has3)RP.view='flat';
+  qa('#rp-seg button').forEach(function(b){b.classList.toggle('on',b.dataset.rv===RP.view);if(b.dataset.rv==='3d')b.disabled=!has3});
+  $('rp-t').textContent=(SN[key]||'Reference')+(N.step===3?' \u00b7 details':'');
+  $('rp-col').setAttribute('aria-expanded',RP.sz==='c'?'false':'true');$('rp-col').setAttribute('aria-label',RP.sz==='c'?'Show the reference':'Hide the reference');
+  $('rp-up').setAttribute('aria-label',RP.sz==='x'?'Make the reference shorter':'Make the reference taller');
+  RP.draw();
+};
+RP.size=function(z){RP.sz=z;try{localStorage.setItem('pm_rp',z)}catch(e){}RP.sync();setTimeout(RP.draw,30)};
+/* ---- focus linking ---- */
+RP.applyHL=function(){
+  var rp=$('rp');if(!rp||!RP.on)return;
+  var L=RP.L,inp=RP.inp,m=$('rp-main'),k=$('rp-key'),any=false,kany=false;
+  qa('.hl',rp).forEach(function(e){e.classList.remove('hl')});
+  if(L){qa('.zl',k).forEach(function(g){if(g.dataset.l===L){g.classList.add('hl');kany=true}});
+    qa('.bb',m).forEach(function(g){if(g.dataset.b===L){g.classList.add('hl');any=true}});
+    qa('.fl',m).forEach(function(g){if(g.dataset.l.split(' ').indexOf(L)>=0){g.classList.add('hl');any=true}})}
+  if(inp&&inp.closest&&inp.closest('#fs')&&inp.type!=='hidden'&&!inp.dataset.i&&inp.tagName==='INPUT'){
+    var n=parseFloat(inp.value);
+    var same=qa('#fs input:not([data-i])').filter(function(c){return Math.abs(parseFloat(c.value)-n)<.0051}).length;
+    if(isFinite(n)&&n>0&&same===1)qa('.rd',m).forEach(function(g){var mm=String(g.dataset.s).match(/-?\d+(\.\d+)?/);if(mm&&Math.abs(parseFloat(mm[0])-n)<.0051){g.classList.add('hl');any=true}})}
+  m.classList.toggle('fon',any);k.classList.toggle('fon',kany);
+};
+RP.focus=function(t){
+  var lab=t&&t.closest?t.closest('label'):null,b=lab&&lab.querySelector('.bd');
+  RP.inp=t||null;RP.L=(b&&!b.classList.contains('nob'))?b.textContent.trim():'';
+  RP.applyHL();
+};
+function fieldFor(L){var r=null;qa('#fs label,#es label,#edgex label').forEach(function(l){var b=l.querySelector('.bd');if(!r&&b&&b.textContent.trim()===L){var i=l.querySelector('input,select');if(i)r=i}});return r}
+RP.center=function(el,smooth){var p=$('pane'),r=el.getBoundingClientRect(),pr=p.getBoundingClientRect();var d=(r.top-pr.top)-(p.clientHeight/2-r.height/2);try{p.scrollTo({top:p.scrollTop+d,behavior:smooth?'smooth':'auto'})}catch(e){p.scrollTop+=d}};
+RP.go=function(i){
+  if(!i)return;
+  var d=i.closest('details');while(d){d.open=true;d=d.parentNode&&d.parentNode.closest?d.parentNode.closest('details'):null}
+  RP.center(i,true);
+  try{i.focus({preventScroll:true});if(i.select)i.select()}catch(e){}
+  i.classList.add('flash');setTimeout(function(){i.classList.remove('flash')},1600);
+};
+/* editDim / reveal: stay put when the field is on the current step */
+var _rv=N.reveal;
+N.reveal=function(el){var sp=el&&el.closest?el.closest('.sp'):null;if(sp&&+sp.dataset.sp===N.step){var d=el.closest('details');while(d){d.open=true;d=d.parentNode&&d.parentNode.closest?d.parentNode.closest('details'):null}return}return _rv(el)};
+var _xeHL=xeHL;xeHL=function(k){_xeHL(k);if(RP.on)RP.draw()};
+var _go=N.go;N.go=function(){var r=_go.apply(this,arguments);try{RP.sync()}catch(e){}return r};
+/* ---- wiring ---- */
+var ro=window.ResizeObserver?new ResizeObserver(function(){clearTimeout(RP._r);RP._r=setTimeout(function(){if(RP.on){var m=$('rp-main');m._h=null;RP.draw()}},40)}):null;
+if(ro)ro.observe($('rp-main'));
+$('pane').addEventListener('focusin',function(e){var t=e.target;if(t&&/^(INPUT|SELECT)$/.test(t.tagName))RP.focus(t)});
+$('pane').addEventListener('focusout',function(){setTimeout(function(){var a=document.activeElement;if(!a||!$('pane').contains(a)||!/^(INPUT|SELECT)$/.test(a.tagName))RP.focus(null)},80)});
+$('pane').addEventListener('input',function(e){if(RP.on&&e.target===RP.inp)RP.applyHL()});
+$('rp').addEventListener('click',function(e){
+  var t=e.target,g=t.closest?t.closest('.zl'):null;
+  if(g){RP.go(fieldFor(g.dataset.l));return}
+  if(t.closest&&t.closest('#rp-main')){
+    var d=t.closest('.dl');if(d){editDim(d.getAttribute('data-s'));return}
+    var e2=t.closest('.eb,.eh');if(e2){xeGo(e2.getAttribute('data-e'));return}
+    var b=t.closest('.bb');if(b){RP.go(fieldFor(b.dataset.b));return}
+    var fl=t.closest('.fl');if(fl){var ls=fl.dataset.l.split(' '),fi=null;ls.forEach(function(l){if(!fi)fi=fieldFor(l)});RP.go(fi);return}
+  }
+});
+$('rp-seg').addEventListener('click',function(e){var b=e.target.closest('button[data-rv]');if(!b||b.disabled)return;RP.view=b.dataset.rv;try{localStorage.setItem('pm_rpv',RP.view)}catch(x){}$('rp-main')._h=null;RP.sync()});
+$('rp-up').onclick=function(){RP.size(RP.sz==='x'?'n':'x')};
+$('rp-col').onclick=function(){RP.size(RP.sz==='c'?'n':'c')};
+$('rp-full').onclick=function(){N.openPV()};
+$('rp-h').addEventListener('click',function(e){if(RP.sz==='c'&&!e.target.closest('button'))RP.size('n')});
+(function(){ /* turn the 3D view by dragging */
+  var m=$('rp-main'),x0=null,y0=0,raf=0;
+  m.addEventListener('pointerdown',function(e){if(RP.view!=='3d')return;x0=e.clientX;y0=e.clientY;try{m.setPointerCapture(e.pointerId)}catch(x){}});
+  m.addEventListener('pointermove',function(e){if(x0===null)return;RP.yaw+=(e.clientX-x0)*.6;RP.pitch=Math.max(5,Math.min(80,RP.pitch+(e.clientY-y0)*.4));x0=e.clientX;y0=e.clientY;if(!raf)raf=requestAnimationFrame(function(){raf=0;RP.draw()})});
+  var up=function(){x0=null};m.addEventListener('pointerup',up);m.addEventListener('pointercancel',up);
+  m.style.touchAction='pan-y';
+})();
+window.addEventListener('resize',function(){clearTimeout(RP._z);RP._z=setTimeout(function(){RP.sync()},90)});
+/* ---- zoom the flat drawing: pinch, drag, wheel / trackpad pinch, double-tap or double-click to reset ---- */
+(function(){
+  var m=$('rp-main'),ptr={},g=null,raf=0,lastTap=0,tx=0,ty=0,KMAX=10;
+  var redraw=function(){if(raf)return;raf=requestAnimationFrame(function(){raf=0;m._h=null;RP.draw()})};
+  var rect=function(){return m.getBoundingClientRect()};
+  RP.zreset=function(){RP.z={k:1,dx:0,dy:0};m._h=null;RP.draw()};
+  /* keep the drawing point under (mx,my) fixed while the zoom changes to k */
+  function zoomAt(k,mx,my){
+    var v=RP.v;if(!v)return;k=Math.max(1,Math.min(KMAX,k));if(k<1.02)k=1;
+    var wx=v.vx+mx/v.s1,wy=v.vy+my/v.s1,s1=v.s0*k,vw=v.W/s1,vh=v.H/s1;
+    RP.z.k=k;RP.z.dx=(wx-mx/s1+vw/2)-v.bcx;RP.z.dy=(wy-my/s1+vh/2)-v.bcy;
+    if(k===1){RP.z.dx=0;RP.z.dy=0}
+  }
+  function start(){
+    var ids=Object.keys(ptr),v=RP.v,r=rect();
+    if(ids.length>=2&&v){var a=ptr[ids[0]],b=ptr[ids[1]],mx=(a.x+b.x)/2-r.left,my=(a.y+b.y)/2-r.top;
+      g={t:'p',d0:Math.max(10,Math.hypot(a.x-b.x,a.y-b.y)),k0:RP.z.k,v:v,wx:v.vx+mx/v.s1,wy:v.vy+my/v.s1,ids:ids.slice(0,2)}}
+    else if(ids.length===1&&v){var p=ptr[ids[0]];g={t:'d',x0:p.x,y0:p.y,dx0:RP.z.dx,dy0:RP.z.dy,v:v}}
+    else g=null;
+  }
+  m.addEventListener('pointerdown',function(e){
+    if(RP.view==='3d'&&v3has())return;
+    ptr[e.pointerId]={x:e.clientX,y:e.clientY};try{m.setPointerCapture(e.pointerId)}catch(x){}
+    if(Object.keys(ptr).length===1){tx=e.clientX;ty=e.clientY;RP._moved=false}else RP._moved=true;
+    start();
+  });
+  m.addEventListener('pointermove',function(e){
+    if(!ptr[e.pointerId]||!g)return;
+    ptr[e.pointerId]={x:e.clientX,y:e.clientY};
+    if(Math.abs(e.clientX-tx)+Math.abs(e.clientY-ty)>7)RP._moved=true;
+    var r=rect(),v=g.v;
+    if(g.t==='p'){var a=ptr[g.ids[0]],b=ptr[g.ids[1]];if(!a||!b)return;
+      var d=Math.hypot(a.x-b.x,a.y-b.y),mx=(a.x+b.x)/2-r.left,my=(a.y+b.y)/2-r.top,k=Math.max(1,Math.min(KMAX,g.k0*d/g.d0)),s1=v.s0*k,vw=v.W/s1,vh=v.H/s1;
+      RP.z.k=k<1.02?1:k;RP.z.dx=(g.wx-mx/s1+vw/2)-v.bcx;RP.z.dy=(g.wy-my/s1+vh/2)-v.bcy;if(RP.z.k===1){RP.z.dx=0;RP.z.dy=0}redraw()}
+    else if(RP.z.k>1&&RP._moved){RP.z.dx=g.dx0-(e.clientX-g.x0)/v.s1;RP.z.dy=g.dy0-(e.clientY-g.y0)/v.s1;redraw()}
+  });
+  var up=function(e){
+    if(!ptr[e.pointerId])return;delete ptr[e.pointerId];
+    var n=Object.keys(ptr).length;
+    if(n===0){
+      if(RP._moved)RP._sup=Date.now();
+      else if(e.type==='pointerup'&&!(e.target.closest&&e.target.closest('.rd,.fl,.bb,.eb,.eh,.dl'))){var now=Date.now();if(now-lastTap<340&&Math.abs(e.clientX-tx)+Math.abs(e.clientY-ty)<40&&e.pointerType!=='mouse'){lastTap=0;RP.zreset()}else lastTap=now}
+      g=null}
+    else start();
+  };
+  m.addEventListener('pointerup',up);m.addEventListener('pointercancel',up);
+  m.addEventListener('dblclick',function(e){if(RP.view==='3d')return;RP.zreset()});
+  m.addEventListener('click',function(e){if(Date.now()-(RP._sup||0)<350){e.stopPropagation();e.preventDefault()}},true);
+  m.addEventListener('wheel',function(e){
+    if(RP.view==='3d'&&v3has())return;
+    e.preventDefault();var r=rect(),dy=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?300:1),k=RP.z.k*Math.exp(-dy*(e.ctrlKey?.012:.0028));
+    zoomAt(k,e.clientX-r.left,e.clientY-r.top);redraw();
+  },{passive:false});
+  ['gesturestart','gesturechange','gestureend'].forEach(function(t){m.addEventListener(t,function(e){e.preventDefault()})});
+  $('rp-zr').onclick=function(){RP.zreset()};
+})();
+})();
+/* ===== TASK-X END ===== */
+/* ===== TASK-Y BEGIN: draw mode chips (Size / Details) + units menu ===== */
+(function(){
+var lp=function(){return !!(window.matchMedia&&matchMedia('(max-height:500px) and (min-width:640px) and (orientation:landscape)').matches)};
+var sz=$('edsz'),dt=$('eddt'),dw=$('drw');
+function sync(){var o=dw.classList.contains('open');sz.setAttribute('aria-expanded',o?'true':'false');var has=false;try{has=!!(ED.sel||!msEmpty())}catch(e){}sz.dataset.sel=has?'1':'0'}
+sz.onclick=function(e){
+  e.stopPropagation();var o=dw.classList.contains('open');
+  if(!o||lp())$('drwb').click();
+  setTimeout(function(){sync();if(!lp()&&dw.classList.contains('open')){try{dw.scrollIntoView({block:'start',behavior:(window.matchMedia&&matchMedia('(prefers-reduced-motion:reduce)').matches)?'auto':'smooth'})}catch(x){dw.scrollIntoView()}}},40);
+};
+dt.onclick=function(e){e.stopPropagation();N.go(3)};
+['pointerdown','touchstart','mousedown'].forEach(function(t){$('edsz').addEventListener(t,function(e){e.stopPropagation()});$('eddt').addEventListener(t,function(e){e.stopPropagation()})});
+if(window.MutationObserver)new MutationObserver(sync).observe(dw,{attributes:true,attributeFilter:['class']});
+var _e2=edInsp;edInsp=function(){var r=_e2.apply(this,arguments);try{sync()}catch(e){}return r};
+sync();
+})();
+/* ---- units: mm | cm | in | ft | ft in (internal geometry stays mm) ---- */
+(function(){
+var FI=false;
+function fmtFI(mm){
+  var neg=mm<0,tot=Math.round(Math.abs(mm)/25.4*16),ft=Math.floor(tot/192),r=tot-ft*192,inch=Math.floor(r/16),fr=r%16,d=16;
+  while(fr&&fr%2===0){fr/=2;d/=2}
+  var t=(neg?'-':'')+(ft?ft+"' ":'');
+  if(inch||fr||!ft)t+=(inch||!fr?inch:'')+(fr?(inch?' ':'')+fr+'/'+d:'')+'"';
+  return t.replace(/ $/,'');
+}
+window.fmtFI=fmtFI;window.isFI=function(){return FI};
+var fiNum=function(t){return t.replace(/-?\d+(\.\d+)?/g,function(x){return fmtFI(parseFloat(x)*25.4)})};
+var _rd=render;
+render=function(){
+  var r=_rd.apply(this,arguments);
+  if(FI&&$('unit').value==='in'&&GW>0){try{
+    P.forEach(function(p){if(p.t==='d')p.s=String(p.s).replace(/^(\D*?)(-?\d+(\.\d+)?)/,function(a,b,c){return b+fmtFI(parseFloat(c)*25.4)})});
+    KEY.forEach(function(k){if(!k[2]&&/^-?\d+(\.\d+)?( x -?\d+(\.\d+)?)*$/.test(String(k[1]))){k[1]=fiNum(String(k[1]));k[2]=1}});
+    $('sv').innerHTML=svgBody(false,GH,TS);
+  }catch(e){if(window.console)console.error('ft in',e)}}
+  return r;
+};
+var NAMES={mm:'mm',cm:'cm','in':'in',ft:'ft',ftin:'ft in'};
+function cur(){return FI&&$('unit').value==='in'?'ftin':$('unit').value}
+function usSync(){var c=cur();
+  document.querySelectorAll('.useg button').forEach(function(b){b.classList.toggle('on',b.dataset.u===c);b.setAttribute('aria-pressed',b.dataset.u===c?'true':'false')});
+  document.querySelectorAll('#umenu button').forEach(function(b){b.setAttribute('aria-checked',b.dataset.um===c?'true':'false')});
+  var m=$('umb');if(m)m.textContent=NAMES[c]||c;
+}
+window.unitSet=function(u){FI=(u==='ftin');var v=FI?'in':u;$('unit').value=v;$('unit').onchange();usSync()};
+var _oc=$('unit').onchange;
+$('unit').onchange=function(){if($('unit').value!=='in')FI=false;var r=_oc.apply(this,arguments);usSync();return r};
+document.querySelectorAll('.useg button').forEach(function(b){b.onclick=function(){unitSet(b.dataset.u)}});
+var _nu=N.units;N.units=function(){var r=_nu.apply(this,arguments);usSync();return r};
+function um(on){var m=$('umenu');m.classList.toggle('open',on);m.setAttribute('aria-hidden',on?'false':'true');$('umb').setAttribute('aria-expanded',on?'true':'false');if(on){var f=m.querySelector('[aria-checked="true"]')||m.querySelector('button');if(f)f.focus()}}
+$('umb').onclick=function(e){e.stopPropagation();N.menu(false);um(!$('umenu').classList.contains('open'))};
+$('umenu').addEventListener('click',function(e){var b=e.target.closest('button[data-um]');if(!b)return;unitSet(b.dataset.um);um(false);$('umb').focus()});
+document.addEventListener('click',function(e){var m=$('umenu');if(m.classList.contains('open')&&!m.contains(e.target))um(false)});
+document.addEventListener('keydown',function(e){if(e.key==='Escape'&&$('umenu').classList.contains('open')){um(false);$('umb').focus()}});
+usSync();
+})();
+/* ===== TASK-Y END ===== */
+
 
 ORIGP3=$('p3').innerHTML;edInit();['pnum','pcol'].forEach(function(i){$(i).onchange=function(){render()}});tiles();pick('cone');N.start();
 /* ---- UI: the save buttons live in step 5 ---- */
@@ -8549,7 +9295,7 @@ WB.model=function(){
   var M={sh:sh,shapeName:SN[sh]||spec.n,job:($('job').value||'').trim()||(SN[sh]||spec.n),unit:$('unit').value,date:WB.today(),qty:($('qty')&&$('qty').value)||'1',parts:[],tools:WB.tools,opt:WB.opt||{}};
   PL.forEach(function(g){try{M.parts.push(WB.makePart(g,sh))}catch(e){console.error('part '+g.id,e)}});
   if(!M.parts.length)return null;
-  if(sh==='bframe'){var legsFull=(parseInt(($('f_bj')||{}).value)||0)===0;M.parts.forEach(function(p){if(p.sec.kind==='rtube'&&p.b&&(legsFull?/^Rail/.test(p.b.n):/^Leg/.test(p.b.n))){p.cope={R:p.sec.w/2,D:p.sec.w};(p.notes=p.notes||[]).push('Coped ends, stock '+WB.fn(p.sec.w/2)+' longer')}})}
+  if(sh==='bframe'){var legsFull=(parseInt(($('f_bj')||{}).value)||0)===0;M.parts.forEach(function(p){if(p.sec.kind==='rtube'&&p.b&&(legsFull?/^Rail/.test(p.b.n):/^(Leg|Rail along width)/.test(p.b.n))){p.cope={R:p.sec.w/2,D:p.sec.w,extra:p.sec.w,stock:p.meas.total+p.sec.w};(p.notes=p.notes||[]).push('Coped ends, stock '+WB.fn(p.sec.w)+' longer ('+WB.fn(p.sec.w/2)+' at each end)')}})}
   M.mesh=null;try{M.mesh=WB.asmMesh()}catch(e){console.error('assembly mesh',e)}
   M.totalBars=0;M.parts.forEach(function(p){M.totalBars+=p.qty});
   M.totalLen=0;M.parts.forEach(function(p){M.totalLen+=p.qty*p.meas.total});
@@ -8605,13 +9351,14 @@ WB.jobSheet=function(M,n,N){
   M.parts.forEach(function(p){var e=WB.partRowEnds(p),L=p.meas.lo,S=p.meas.sh,note=[];
     if(p.words)note.push(p.words);if(p.sh==='star3d')note.push('ridge up');if(p.S.lie)note.push('lies on its side');
     (p.b.slatNo||/Slat|Spoke/.test(p.name))&&note.push('slat');
-    if(p.cope)note.push('both ends coped to the leg, '+WB.fn(p.cope.R)+' extra length');
+    if(p.cope)note.push('both ends coped to the tube they meet, stock '+WB.fn(p.cope.stock)+' ('+WB.fn(p.cope.extra)+' longer than the touch-to-touch length)');
     if(p.bent)note.push('bend after cutting, see the bends sheet');
     rows.push([p.id,String(p.qty),p.mat.desc.replace(/ (mm|cm|in)$/,''),WB.fn(L),Math.abs(L-S)<1e-4?'-':WB.fn(S),e.saw,e.ang,note.join(', ')||'-'])});
   var rh=M.parts.length>8?3.9:4.6,yb=WB.table(d,12,yT+3,cols,rows,{rh:rh,boldFirst:1});
   var tot='TOTAL STOCK: '+WB.fn(M.totalLen)+' '+M.unit+' of bar'+(typeof LM!=='undefined'&&LM&&LM.bar?'. Buy '+LM.n+' x '+WB.fn(LM.SL)+' '+M.unit+' bars':'');
   d.T(12,yb+4.2,tot,WB.FS.body,'s',{b:1,tag:'total'});
   d.T(12,yb+8.2,'Lengths: long edge and short edge. Settings: part sheets.',WB.FS.small,'s',{col:'g'});
+  M.cutPlan=WB.cutPlan(d,M,12,yb+14,150,197-(yb+14));
   return d;
 };
 /* ---------- assembly sheet: jig layout, tack order, checks ---------- */
@@ -8709,6 +9456,31 @@ WB.slatStick=function(d,M,x,y,w){
   d.T(x,ys+h+16,'Above: slat starts. Below: slat ends. Slat width '+WB.fn(S.sw)+'.',WB.FS.small,'s',{col:'g'});
 };
 
+/* ---------- cutting plan: every bar to buy, pieces nested head to tail (mitred ends share one saw cut), offcut at the end ---------- */
+WB.cutPlan=function(d,M,x,y,w,hmax){
+  if(typeof LM==='undefined'||!LM||!LM.bar||!LM.groups||!LM.groups.length||hmax<14)return null;
+  var SL=LM.SL,sc=(w-64)/SL,rowH=7.4,rows=[],un=M.unit,i;
+  LM.groups.forEach(function(G){G.bins.forEach(function(b,bi){rows.push({G:G,b:b,bi:bi})})});
+  var fit=Math.max(1,Math.floor((hmax-9)/rowH)),show=rows.slice(0,fit);
+  d.T(x,y,'CUTTING PLAN',WB.FS.body,'s',{b:1,tag:'cutplan'});
+  d.T(x+WB.tw('CUTTING PLAN',WB.FS.body,1)+4,y,'Buy '+LM.n+' x '+WB.fn(SL)+' '+un+'. Waste '+WB.fn(LM.waste)+' '+un+' ('+Math.round(LM.waste/(LM.n*SL)*100)+'%). Saw cut '+WB.fn(LM.kerf)+' '+un+'.'+(LM.naive>LM.n?' Nesting saves '+(LM.naive-LM.n)+' bar'+(LM.naive-LM.n>1?'s':'')+'.':''),WB.FS.small,'s',{col:'g'});
+  var yy=y+3.2,placed=[];
+  show.forEach(function(r,k){
+    var y0=yy+k*rowH+1,hh=4.2,X=function(mm){return x+18+mm*sc};
+    d.T(x,y0+3.1,'Bar '+(k+1),WB.FS.small,'s',{tag:'cpbar'});
+    d.R(X(0),y0,SL*sc,hh,'vis');
+    r.b.pl.forEach(function(p){
+      var x0=X(LM.trim+p.x),x1=X(LM.trim+p.xr),l0=p.kL*hh,l1=p.kR*hh,m=Math.abs(l0)+Math.abs(l1),f=m>1.6?1.6/m:1;l0*=f;l1*=f;
+      d.P([[x0,y0],[x1,y0],[x1+l1,y0+hh],[x0+l0,y0+hh]],'cut',1);
+      if(x1-x0>4.5)d.T((x0+x1)/2+(l0+l1)/4,y0+3,p.id,WB.FS.small,'m',{b:1,tag:'cpp'})});
+    var ex=X(LM.trim+r.b.ext);d.hatch([[[ex,y0],[X(SL-LM.trim),y0],[X(SL-LM.trim),y0+hh],[ex,y0+hh]]],45,1.2,'wst');
+    var cnt={},ord=[];r.b.pl.forEach(function(p){var kk=p.id;if(!cnt[kk]){cnt[kk]=0;ord.push(kk)}cnt[kk]++});
+    d.T(x+18+SL*sc+2,y0+3.1,ord.map(function(q){return q+(cnt[q]>1?'x'+cnt[q]:'')}).join(' ')+'  offcut '+WB.fn(Math.max(0,r.b.off)),WB.FS.small,'s',{col:'g',tag:'cpoff'});
+    placed.push({bar:k+1,pieces:r.b.pl.length,off:r.b.off})});
+  if(rows.length>show.length)d.T(x,yy+show.length*rowH+3,'and '+(rows.length-show.length)+' more bar'+(rows.length-show.length>1?'s':'')+' cut the same way (all: BARS TO BUY page).',WB.FS.small,'s',{col:'g'});
+  return {shown:show.length,total:rows.length,placed:placed};
+};
+
 /* ---------- 1:1 paper templates (printed at 100%): wrap-round templates for cut ends ---------- */
 WB.perimeter=function(sec){var L=sec.loops[0],n=L.length,s=[0],i;for(i=0;i<n;i++)s.push(s[i]+Math.hypot(L[(i+1)%n][0]-L[i][0],L[(i+1)%n][1]-L[i][1]));return s};
 /* cut line of one end as distance back from the stock's end of the long point, against the distance round the section */
@@ -8780,8 +9552,8 @@ WB.copeTemplates=function(M,n,N){
     var rows=[];for(i=0;i<=12;i++)rows.push([String(i*15)+'\u00b0',WB.fn(R*Math.abs(Math.sin(i*15*Math.PI/180))),String(180-i*15)+'\u00b0',WB.fn(R*Math.abs(Math.sin((180-i*15)*Math.PI/180)))]);
     d.T(12,y0+H+16,'CUT BACK FROM THE SQUARE END LINE',WB.FS.body,'s',{b:1});
     WB.table(d,12,y0+H+19,[{h:'ANGLE',w:20},{h:'CUT BACK',w:30},{h:'ANGLE',w:20},{h:'CUT BACK',w:30}],rows.slice(0,7).map(function(r,k){var j=12-k;return [String(k*15)+'\u00b0',WB.fn(R*Math.abs(Math.sin(k*15*Math.PI/180))),String((k+7)*15)+'\u00b0',WB.fn(R*Math.abs(Math.sin((k+7)*15*Math.PI/180)))]}).filter(function(r,k){return k<6}),{boldFirst:1});
-    d.T(130,y0+H+19,'Length '+WB.fn(p.meas.total)+' is where the tube first touches the leg.',WB.FS.body,'s',{});
-    d.T(130,y0+H+24,'At the sides the tube is '+WB.fn(R)+' longer. Cut stock '+WB.fn(p.meas.total+R)+' long,',WB.FS.body,'s',{});
+    d.T(130,y0+H+19,'Length '+WB.fn(p.meas.total)+' is where the tube first touches the other tube.',WB.FS.body,'s',{});
+    d.T(130,y0+H+24,'At the sides each end is '+WB.fn(R)+' longer. Cut stock '+WB.fn(p.cope.stock)+' long,',WB.FS.body,'s',{});
     d.T(130,y0+H+29,'then cope back to the line.',WB.FS.body,'s',{});
     d.L(14,168,64,168,'vis');d.L(14,166,14,170,'vis');d.L(64,166,64,170,'vis');d.T(68,169.2,'This bar must measure 50 mm. If not, print again at 100%.',WB.FS.body,'s',{});
     out.push({d:d,title:'Cope '+p.id,part:p,tpl:1})});
