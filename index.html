@@ -5589,7 +5589,7 @@ async function saveGuide(){
     var ly2=M+20;gtx(doc,c,11,1,'acc');doc.text('CUT LIST',lx2,ly2);ly2+=6;gtx(doc,c,9,0,'txt');
     LM.lines.forEach(function(s){var ls=doc.splitTextToSize(pt(s),rcW-3);doc.text(ls,lx2,ly2);ly2+=ls.length*4+2.5});
   }
-  var N=doc.getNumberOfPages();for(var i=1;i<=N;i++){if(WBS&&i<=WBS.sheets.length)continue;doc.setPage(i);gtx(doc,c,6.5,0,'mut');doc.text('Pattern Maker workshop guide - sheet '+i+' of '+N,W/2,H-M+2.8,{align:'center'})}
+  var N=doc.getNumberOfPages(),W0=WBS?WBS.sheets.length:0;for(var i=1;i<=N;i++){if(i<=W0)continue;doc.setPage(i);gtx(doc,c,6.5,0,'mut');doc.text('Pattern Maker workshop guide - page '+(i-W0)+' of '+(N-W0),W/2,H-M+2.8,{align:'center'})}
   await save(sh+'-workshop-guide.pdf',doc.output('arraybuffer'));
 }
 function tile(doc,r,ro,co,pg,x0,yt){
@@ -9004,7 +9004,7 @@ WB.chrome=function(d,M,o){
   d.L(x+26,y,x+26,y+t.h,'tb');
   var cx=x+26,rows=[[y,8],[y+8,8],[y+16,8],[y+24,10]],i;
   d.L(cx,y+8,x+t.w,y+8,'tb');d.L(cx,y+16,x+t.w,y+16,'tb');d.L(cx,y+24,x+t.w,y+24,'tb');
-  function cell(cx0,cy0,w,lab,val,bold){d.T(cx0+1.2,cy0+2.9,lab,WB.FS.small,'s',{col:'g'});d.T(cx0+1.2,cy0+7.2,WB.fit(val,w-2.4),WB.FS.body,'s',{b:bold,tag:'tb'})}
+  function cell(cx0,cy0,w,lab,val,bold){d.T(cx0+1.2,cy0+2.9,lab,WB.FS.small,'s',{col:'g'});var v=String(val),fs=WB.FS.body;if(WB.tw(v,fs)>w-2.4)fs=WB.FS.small;if(WB.tw(v,fs)>w-2.4){var f0=WB.FS.body;WB.FS.body=fs;v=WB.fit(v,w-2.4);WB.FS.body=f0}d.T(cx0+1.2,cy0+7.2,v,fs,'s',{b:bold,tag:'tb'})}
   cell(cx,y,86,'JOB',o.job||'');
   cell(cx,y+8,43,o.partLabel||'SHEET TITLE',o.part||'');cell(cx+43,y+8,43,'SHAPE',o.shape||'');
   cell(cx,y+16,86,'MATERIAL',o.mat||'');
@@ -9603,7 +9603,7 @@ WB.star3dSheet=function(M,p,n,N){
   var tools=WB.tools,rows=[],pe=p.ends,legs=['Leg 1','Leg 2'];
   var ang={tip:bD,root:pD},mkRow=function(end,kind,k,leg){var c=cutMethod({swing:ang[kind],acute:ang[kind],stick:mk.L},tools),e=pe[k],sg=leg?-1:1;
     var tl={chop:'Chop saw',band:'Band saw',grind:'Angle grinder',hand:'Hacksaw'}[c.tool];
-    var sw=(leg?'L':'R'),plain='Swing '+WB.fa(ang[kind])+' '+sw+' / bevel 0',wo=e?'Swing '+fmt0(Math.abs(e.swing))+' '+((e.swing*sg)<0?'L':'R')+' / bevel '+fmt0(Math.abs(e.bevel)):'-';
+    var sw=(leg?'L':'R'),plain='Swing '+WB.fa(ang[kind])+' '+sw+' / bevel 0',wo=e?'Swing '+fmt0(90-Math.abs(e.swing))+' '+((e.swing*sg)<0?'L':'R')+' / bevel '+fmt0(Math.abs(e.bevel)):'-';
     var hold=c.tool==='chop'?(tipped?'Ridge up on the wedge, clamp the toes':'Ridge up on its legs, clamp the toes'):'Clamp ridge up, cut on the waste side';
     return {row:[end+' '+legs[leg],'\u00b1'+WB.fa(ang[kind]),tl,plain,hold,wo],c:c}};
   var cm=[];[['Root','root',0],['Tip','tip',1]].forEach(function(a){[0,1].forEach(function(leg){var r=mkRow(a[0],a[1],a[2],leg);rows.push(r.row);cm.push(r.c)})});
