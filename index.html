@@ -9845,6 +9845,19 @@ WB.smPiece=function(M,g,n,N){
   d.T(12,27,'FLAT PATTERN',WB.FS.body,'s',{b:1});
   var mp=WB.smDraw(d,[pc],B,{x:20,y:36,w:150,h:54});d.T(44,27,WB.scaleTxt(mp.sc),WB.FS.body,'s',{col:'g'});
   d.DIM(mp.X(B.x0),mp.Y(B.y0),mp.X(B.x1),mp.Y(B.y0),10,WB.fn(B.w),{halo:1});d.DIM(mp.X(B.x1),mp.Y(B.y0),mp.X(B.x1),mp.Y(B.y1),10,WB.fn(B.h),{halo:1});
+  /* arcs: radius written on the arc itself */
+  arcs.forEach(function(it){var am=(it.o.a0+it.o.a1)/2*Math.PI/180,q=(it.o.r>0&&isFinite(am)&&isFinite(it.o.cx))?[it.o.cx+it.o.r*Math.cos(am),it.o.cy+it.o.r*Math.sin(am)]:null;if(!q)return;var X=mp.X(q[0]),Y=mp.Y(q[1]),cx=mp.X((B.x0+B.x1)/2),cy=mp.Y((B.y0+B.y1)/2),dx=X-cx,dy=Y-cy,l=Math.hypot(dx,dy)||1;
+    d.T(X+dx/l*3,Y+dy/l*3,'R '+WB.fn(it.o.r),WB.FS.body,dx<0?'e':'s',{halo:1,tag:'dim'})});
+  /* every other straight edge gets its own length (top of a trapezoid, slanted sides ...) */
+  (function(){var cx=mp.X((B.x0+B.x1)/2),cy=mp.Y((B.y0+B.y1)/2),k=0,tol=1e-3*Math.max(B.w,B.h,1);
+    var seenL={},cntL={};sg.forEach(function(it){var L=Math.round(Math.hypot(it.o.x2-it.o.x1,it.o.y2-it.o.y1)*100);cntL[L]=(cntL[L]||0)+1});
+    sg.forEach(function(it){var o=it.o,L=Math.hypot(o.x2-o.x1,o.y2-o.y1),Lk=Math.round(L*100);if(k>=(sg.length>6?4:14)||L<=tol)return;if(sg.length>6){if(seenL[Lk])return;seenL[Lk]=1}
+      var hor=Math.abs(o.y2-o.y1)<tol,ver=Math.abs(o.x2-o.x1)<tol;
+      if(hor&&Math.abs(o.y1-B.y0)<tol&&Math.abs(L-B.w)<tol)return;
+      if(ver&&Math.abs(o.x1-B.x1)<tol&&Math.abs(L-B.h)<tol)return;
+      var X1=mp.X(o.x1),Y1=mp.Y(o.y1),X2=mp.X(o.x2),Y2=mp.Y(o.y2),pl=Math.hypot(X2-X1,Y2-Y1);if(pl<7)return;
+      var dx=(X2-X1)/pl,dy=(Y2-Y1)/pl,nx=-dy,ny=dx,mx=(X1+X2)/2-cx,my=(Y1+Y2)/2-cy,mg=((hor&&Math.abs(o.y1-B.y0)<tol)||(ver&&Math.abs(o.x1-B.x1)<tol))?20:8,off=(nx*mx+ny*my)<0?-mg:mg;
+      d.DIM(X1,Y1,X2,Y2,off,WB.fn(L)+(sg.length>6&&cntL[Lk]>1?' (x'+cntL[Lk]+')':''),{halo:1});k++})})();
   /* corner marks: every end point of a straight cut, numbered, with coordinates from one datum */
   var pts=[],seen={};
   pc.items.forEach(function(it){if(it.o.l==='NET'||it.k==='c')return;it.pts.forEach(function(q){var k=Math.round(q[0]*20)+','+Math.round(q[1]*20);if(!seen[k]){seen[k]=1;pts.push(q)}})});
