@@ -4727,7 +4727,7 @@ function edInsp(){
     if(!sg.a)h='<div class="irow"><b>Straight bar</b>'+lenRow('Length','i-len',sg.L)+'<label>Angle (degrees)<input id="i-ang" type="number" step="any" inputmode="decimal" value="'+(Math.round(Math.atan2(sg.q[1]-sg.p[1],sg.q[0]-sg.p[0])*18000/Math.PI)/100)+'"></label>'+lenRow('Move sideways','i-mx',0)+lenRow('Move up','i-my',0)+'<button class="mini" data-a="arc">Make curved</button><button class="mini" data-a="split">Split in two</button><button class="mini" data-a="delseg">Remove</button></div>';
     else{var cc=Math.hypot(sg.q[0]-sg.p[0],sg.q[1]-sg.p[1]),rise=Math.abs(sg.b)*cc/2;
       h='<div class="irow"><b>Curved bar</b><span class="mut">Radius '+fmt(sg.a.r)+' \u00b7 '+Math.round(Math.abs(degs(sg.a.sw)))+'\u00b0 \u00b7 length '+fmt(sg.L)+'</span>'+lenRow('Rise of the curve','i-rise',rise)+'<button class="mini" data-a="straight">Make straight</button><button class="mini" data-a="flip">Flip curve</button><button class="mini" data-a="split">Split in two</button><button class="mini" data-a="delseg">Remove</button></div>'}}}
-  else if(s.k==='p'){h='<div class="irow"><b>Shape selected</b><span class="mut">Change its sizes in step 2, or use the tools below.</span></div>'}
+  else if(s.k==='p'){h='<div class="irow"><b>Shape selected</b><span class="mut">Drag it to move it; it snaps to the other shapes. Change its sizes in step 2, or use the tools below.</span>'+(MODE==='draw'&&typeof AI!=='undefined'?'<button class="mini" data-a="fillshape">Fill this shape with slats or spokes</button>':'')+'</div>'}
   h+='<div class="irow sm"><button class="mini" data-a="closeopen">'+(p.closed?'Open the shape':'Close the shape')+'</button></div>';
   el.innerHTML=h;
   [].forEach.call(el.querySelectorAll('[data-a]'),function(b){b.onclick=function(){inspAct(b.dataset.a)}});
@@ -4757,6 +4757,7 @@ function nudgeSeg(dx,dy){if(!isFinite(dx)||!isFinite(dy)||(!dx&&!dy))return;var 
 function setRise(h){var s=ED.sel,p=ED.paths[s.p],n=p.pts.length,A=p.pts[s.i],B=p.pts[(s.i+1)%n],c=Math.hypot(B[0]-A[0],B[1]-A[1]);if(!isFinite(h)||h<=0||c<1e-9)return;pushH();A[2]=(A[2]<0?-1:1)*Math.min(5,2*h/c);p.par=null;edChanged()}
 function inspAct(a){
   var s=ED.sel,p=ED.paths[s.p];if(!p)return;
+  if(a==='fillshape'){AI.fillShape(s.p);return}
   if(a==='delnode')return delNode(s.p,s.i);if(a==='delseg')return delSeg(s.p,s.i);if(a==='delpath')return delPath(s.p);
   pushH();var n=p.pts.length;
   if(a==='arc'){p.pts[s.i][2]=.4142;p.par=null}
@@ -5095,6 +5096,11 @@ function snapMove(D,dx,dy){
   return [rx,ry];
 }
 /* ---- pointer logic for the Edit tool ---- */
+function pathPoly(p){var o=[];segsOf(p).forEach(function(sg){var q=sampleSeg(sg,8);for(var i=0;i<q.length-1;i++)o.push(q[i])});return o}
+function polyArea(P){var a=0,i,j;for(i=0,j=P.length-1;i<P.length;j=i++)a+=P[j][0]*P[i][1]-P[i][0]*P[j][1];return Math.abs(a)/2}
+function inPoly(P,w){var c=false,i,j;for(i=0,j=P.length-1;i<P.length;j=i++){if((P[i][1]>w[1])!==(P[j][1]>w[1])&&w[0]<(P[j][0]-P[i][0])*(w[1]-P[i][1])/(P[j][1]-P[i][1])+P[i][0])c=!c}return c}
+/* smallest closed shape whose inside holds the point (tap in empty space of a shape) */
+function shapeAt(w){var best=-1,ba=1e30;ED.paths.forEach(function(p,pi){if(!p.closed||p.lock||p.pts.length<3)return;var P=pathPoly(p);if(P.length<3||!inPoly(P,w))return;var A=polyArea(P);if(A<ba){ba=A;best=pi}});return best}
 function selDown(e,pos,w){
   var pt=e.pointerType;ED.hitPx=(pt==='touch'||pt==='pen')?24:16;ED.snapInd=null;
   var hd=selHandleHit(pos);
@@ -5108,6 +5114,13 @@ function selDown(e,pos,w){
     if(ED.lpT)clearTimeout(ED.lpT);
     ED.lpT=setTimeout(function(){ED.lpT=0;if(ED.drag===D&&!D.moved){D.lp=true;selConnected(h.p,ED.mode==='many');selChanged()}},480);
     selChanged();return;
+  }
+  var si=(ED.mode==='many'&&0)?-1:shapeAt(w);
+  if(si>=0){
+    var wasP=ED.sel&&ED.sel.k==='p'&&ED.sel.p===si;
+    if(!wasP){if(ED.mode!=='many')ED.ms={n:{},s:{}};selAddPathRaw(si);selChanged()}
+    else if(ED.mode==='many'&&0){}
+    var D2={k:'xf',op:'move',h:{k:'s',p:si,i:0},was:true,inside:true,wasP:wasP,start:w,spos:pos,moved:false};ED.drag=D2;return;
   }
   if(ED.mode==='many'){ED.drag={k:'marq',s:pos,w0:w,moved:false};return}
   ED.drag={k:'pan',s:pos,v:{cx:ED.view.cx,cy:ED.view.cy},tapDeselect:1};
@@ -5181,6 +5194,7 @@ function selUp(D,pos,w,e){
   ED.guides=[];ED.snapInd=null;ED.xfLabel=null;
   if(D.moved){edChanged();selHint();return true}
   if(D.lp){selChanged();return true}
+  if(D.inside){if(D.wasP&&ED.mode==='many'){var pp=D.h.p;Object.keys(ED.ms.n).forEach(function(k){if(ED.ms.n[k][0]===pp)delete ED.ms.n[k]});Object.keys(ED.ms.s).forEach(function(k){if(ED.ms.s[k][0]===pp)delete ED.ms.s[k]})}selChanged();return true}
   if(D.op==='move'&&D.h){selTap(D.h,D.was,pos);selChanged()}
   return true;
 }
@@ -6605,7 +6619,7 @@ function fld(f,edgeF){
 function qfillBuild(){
   var el=$('qfill');if(!el)return;if(MODE!=='draw'||!$('f_ft')){el.innerHTML='';return}
   var ids=['ft','fp','fw','fth','fm','fn','fg','fpt','flo','ffg','fa','fh','fs','fsd'],h=document.createElement('div');h.className='grid';
-  el.innerHTML='<div class="shn"><b>Add slats or spokes</b> <span class="mut">fills the inside of your drawing. You see it live above.</span></div>';
+  el.innerHTML='<div class="shn"><b>Fill the whole drawing</b> <span class="mut">slats or spokes across everything. To fill just one shape: tap inside it, then choose Fill this shape.</span></div>';
   ids.forEach(function(id){var r=$('f_'+id);if(!r||!r.parentNode)return;var lab=r.parentNode.cloneNode(true),c=lab.querySelector('input,select');c.id='q_'+id;lab.dataset.q=id;
     c.value=r.value;var fire=function(){var rr=$('f_'+id);rr.value=c.value;rr.dispatchEvent(new Event('input',{bubbles:true}));rr.dispatchEvent(new Event('change',{bubbles:true}));fillVis();qfillSync();if(MODE==='draw'){try{render()}catch(e){}edRender()}};
     c.oninput=fire;c.onchange=fire;h.appendChild(lab)});
@@ -16503,7 +16517,12 @@ function init(){
   addButton();
 }
 /* a hook point for the tests */
-return {S:A,reset:function(){A.cur=null;A.fpv=[]},init:init,faces:faces,selFaces:selFaces,setSel:setSel,build:build,toggle:toggle,panel:panel,overlay:overlay,setsAD:setsAD,tableHTML:tableHTML,guidePages:guidePages,
+function fillShape(pi){
+  var p=ED.paths[pi];if(!p)return 0;var P=pathPoly(p),fs=faces().filter(function(f){return inPoly(P,f.anchor)});
+  if(!fs.length){try{msg('This shape has no closed space inside it to fill.')}catch(e){}return 0}
+  if(!A.on)toggle(true);setSel(fs);afterSel();return fs.length;
+}
+return {fillShape:fillShape,S:A,reset:function(){A.cur=null;A.fpv=[]},init:init,faces:faces,selFaces:selFaces,setSel:setSel,build:build,toggle:toggle,panel:panel,overlay:overlay,setsAD:setsAD,tableHTML:tableHTML,guidePages:guidePages,
   ensure:ensure,touch:touch,D0:D0,normS:normS,detUpdate:detUpdate,cur:function(){return A.cur},fills:function(){return A.fills},hasSets:function(){return !!(A.cur&&A.cur.sets.some(function(s){return s.kind==='slats'}))}};
 })();
 
