@@ -1518,6 +1518,7 @@ function lineSegInter(P,u,s){
 function lineLineInter(P1,u1,P2,u2){var den=cross(u1,u2);if(Math.abs(den)<1e-9)return null;var t=cross(sub(P2,P1),u2)/den;return [P1[0]+u1[0]*t,P1[1]+u1[1]*t]}
 function lineCircleInter(P,u,c,r){return lcRoots(P,u,c,r).map(function(t){return [P[0]+u[0]*t,P[1]+u[1]*t]})}
 /* ---- scene ---- */
+var EXT=[]; /* TASK-AP: SK.extraTargets, functions returning foreign reference geometry */
 function scene(paths,opt){
   opt=opt||{};var segs=[],nodes=[],hash={};
   function addNode(a,tag){var k=Math.round(a[0]*1e6)+','+Math.round(a[1]*1e6),n=hash[k];if(n){n.ids.push(tag);return}n={pt:[a[0],a[1]],k:k,ids:[tag]};hash[k]=n;nodes.push(n)}
@@ -1527,6 +1528,11 @@ function scene(paths,opt){
     for(i=0;i<m;i++){if(opt.skipSeg&&opt.skipSeg(pi,i))continue;var A=p.pts[i],B=p.pts[(i+1)%n],s=mk(A,B,A[2]||0,pi,i);if(s.L<1e-9)continue;segs.push(s)}
     for(i=0;i<n;i++){if(opt.skipPt&&opt.skipPt(pi,i))continue;addNode(p.pts[i],pi+'_'+i)}
   });
+  /* TASK-AP hook: reference geometry of other sketches / planes (SC3.foreign): {nodes:[[x,y,label]],segs:[{p,q,b,label}],lines:[{P,u}]} */
+  if(EXT.length&&opt.foreign!==false)EXT.forEach(function(fn){var t=null;try{t=fn()}catch(e){}if(!t)return;
+    (t.segs||[]).forEach(function(g){var s=mk(g.p,g.q,g.b||0,'f',segs.length);if(s.L<1e-9)return;s.id='f_'+segs.length;s.f=1;segs.push(s)});
+    (t.lines||[]).forEach(function(g){var u=unit(g.u);var s=mk([g.P[0]-u[0]*1e5,g.P[1]-u[1]*1e5],[g.P[0]+u[0]*1e5,g.P[1]+u[1]*1e5],0,'f',segs.length);s.id='f_'+segs.length;s.f=1;s.fl=1;segs.push(s)});
+    (t.nodes||[]).forEach(function(q){var k=Math.round(q[0]*1e6)+','+Math.round(q[1]*1e6);if(hash[k])return;var n={pt:[q[0],q[1]],k:k,ids:['f'],f:1,lab:q[2]||'Endpoint (3D)'};hash[k]=n;nodes.push(n)})});
   var arcs=segs.filter(function(s){return s.a});
   return {segs:segs,nodes:nodes,arcs:arcs,byId:segs.reduce(function(o,s){o[s.id]=s;return o},{})};
 }
@@ -1542,10 +1548,10 @@ function snap(S,w,o){
   var near=[],i,j;
   if(geom){
     S.segs.forEach(function(s){if(bbDist(s.bb,w)<=R)near.push(s)});
-    S.nodes.forEach(function(n){if(Math.abs(n.pt[0]-w[0])<=R&&Math.abs(n.pt[1]-w[1])<=R)cs.push(C('endpoint',n.pt,'ep:'+n.k))});
+    S.nodes.forEach(function(n){if(Math.abs(n.pt[0]-w[0])<=R&&Math.abs(n.pt[1]-w[1])<=R)cs.push(C('endpoint',n.pt,'ep:'+n.k,n.f?{label:n.lab}:null))});
     near.forEach(function(s){
       var m=ptAt(s,.5),qm=false;if(s.a)for(var k0=0;k0<4;k0++){var an0=k0*PI/2;if(arcT(s.a,an0)<=1+1e-9&&dst([s.a.cx+s.a.r*Math.cos(an0),s.a.cy+s.a.r*Math.sin(an0)],m)<1e-9*Math.max(1,s.a.r))qm=true}
-      if(!qm&&dst(m,w)<=R)cs.push(C('midpoint',m,'mid:'+s.id,{hl:[s.id]}));
+      if(!qm&&!s.fl&&dst(m,w)<=R)cs.push(C('midpoint',m,'mid:'+s.id,{hl:[s.id]}));
       var nr=nearest(s,w);if(nr.d<=R)cs.push(C('onedge',nr.pt,'edge:'+s.id,{hl:[s.id],t:nr.t}));
       if(s.a)for(var k=0;k<4;k++){var an=k*PI/2;if(arcT(s.a,an)<=1+1e-9){var q=[s.a.cx+s.a.r*Math.cos(an),s.a.cy+s.a.r*Math.sin(an)];if(dst(q,w)<=R)cs.push(C('quadrant',q,'quad:'+Math.round(q[0]*1e5)+','+Math.round(q[1]*1e5)))}}});
     var seenC={};S.arcs.forEach(function(s){var c=[s.a.cx,s.a.cy],k=Math.round(c[0]*1e5)+','+Math.round(c[1]*1e5);if(seenC[k])return;seenC[k]=1;if(dst(c,w)<=R)cs.push(C('centre',c,'ctr:'+k,{hl:[s.id]}))});
@@ -1556,7 +1562,7 @@ function snap(S,w,o){
   /* reference edges for inference: those near the pointer or the origin */
   var refs=[];
   if(geom&&(origins.length||true)){
-    S.segs.forEach(function(s){var d=bbDist(s.bb,w);origins.forEach(function(O){d=Math.min(d,bbDist(s.bb,O))});if(d<=IR)refs.push({s:s,d:d})});
+    S.segs.forEach(function(s){var d=bbDist(s.bb,w);origins.forEach(function(O){d=Math.min(d,bbDist(s.bb,O))});if(d<=IR&&!s.fl)refs.push({s:s,d:d})});
     refs.sort(function(a,b){return a.d-b.d});refs=refs.slice(0,10).map(function(r){return r.s});
   }
   origins.forEach(function(O,oi){
@@ -1627,6 +1633,7 @@ function snap(S,w,o){
         var c=C('inf+inf',q,'ie:'+L.key+'|'+E.key+':'+qi,{label:(L.label||'')+' + Equal length',hl:L.hl.concat(E.hl),sub:[L.kind,'eq']});
         c.guides=L.guides.map(function(g){return {a:g.a,b:q,c:g.c}}).concat([{a:E.circ.c,b:q,c:'eq'}]);cs.push(c)})})});
   }
+  cs.forEach(function(c){if(c.kind!=='endpoint'&&c.hl&&c.hl.some(function(id){var q=S.byId[id];return q&&q.f}))c.label='On other sketch'});
   cs.forEach(function(c){c.d=dst(c.pt,w)/px;if(c.dl!=null&&c.line)c.d=dst(c.pt,w)/px});
   function tolOf(c){return T*c.tf}
   var best=null;
@@ -1740,7 +1747,7 @@ function splitAt(pts,i,t){
   var n=pts.length,s=mk(pts[i],pts[(i+1)%n],pts[i][2]||0,0,i),X=ptAt(s,t),out=clonePts(pts);
   var b1=s.a?Math.tan(s.a.sw*t/4):0,b2=s.a?Math.tan(s.a.sw*(1-t)/4):0;out[i][2]=b1;out.splice(i+1,0,[X[0],X[1],b2]);return out;
 }
-return {hyp:hyp,mk:mk,arcOf:arcOf,ptAt:ptAt,tanAt:tanAt,nearest:nearest,inter:inter,lineSegInter:lineSegInter,lineLineInter:lineLineInter,scene:scene,snap:snap,normalize:normalize,RK:RK,TF:TF,LAB:LAB,
+return {extraTargets:EXT,hyp:hyp,mk:mk,arcOf:arcOf,ptAt:ptAt,tanAt:tanAt,nearest:nearest,inter:inter,lineSegInter:lineSegInter,lineLineInter:lineLineInter,scene:scene,snap:snap,normalize:normalize,RK:RK,TF:TF,LAB:LAB,
   reflect:reflect,mirrorPts:mirrorPts,rotatePts:rotatePts,scalePts:scalePts,cornerCut:cornerCut,cutCorner:cutCorner,dividePts:dividePts,splitAt:splitAt,areaOf:areaOf,bbox:bbox,arcT:arcT,unit:unit,sub:sub,add:add,mul:mul,dot:dot,cross:cross,dst:dst};
 })();
 
@@ -4459,9 +4466,9 @@ function edChanged(nohist){
 }
 function newPath(p){p.id=ED.id++;if(p.par)regen(p);ED.paths.push(p);return ED.paths.length-1}
 /* ---- coordinates ---- */
-function edSize(){var r=$('ev').getBoundingClientRect();return [Math.max(r.width,50),Math.max(r.height,50)]}
+function edSize(){if(ED.vsz)return [ED.vsz[0],ED.vsz[1]];var r=$('ev').getBoundingClientRect();return [Math.max(r.width,50),Math.max(r.height,50)]}
 function toW(px,py){var z=ED.view,sz=ED.sz;return [z.cx+(px-sz[0]/2)/z.s,z.cy-(py-sz[1]/2)/z.s]}
-function evPos(e){var r=$('ev').getBoundingClientRect();return [e.clientX-r.left,e.clientY-r.top]}
+function evPos(e){if(ED.evMap)return ED.evMap(e);var r=$('ev').getBoundingClientRect();return [e.clientX-r.left,e.clientY-r.top]}
 function fitView(){
   var all=[];ED.paths.forEach(function(p){all=all.concat(samplePath(p,6))});
   var sz=edSize();ED.sz=sz;
@@ -16345,7 +16352,7 @@ function overlay(){
 }
 function handleCentre(f,S){if(S.type==='spokes'&&S.cx!=null)return [S.cx,S.cy];return f.centroid&&FACES.inFace(f.centroid,f)?f.centroid:f.anchor}
 /* ---------- pointer: taps pick faces, handles turn the bars ---------- */
-function evXY(e){var r=$$('ev').getBoundingClientRect();return [e.clientX-r.left,e.clientY-r.top]}
+function evXY(e){if(typeof evPos==='function'&&ED.evMap)return evPos(e);var r=$$('ev').getBoundingClientRect();return [e.clientX-r.left,e.clientY-r.top]}
 function worldOf(e){var p=evXY(e);return toW(p[0],p[1])}
 function onDown(e){
   if(!A.on||e.button>0)return;
@@ -17068,6 +17075,617 @@ AJ.pullShape=function(pi){if(typeof ED!=='undefined'&&ED.paths[pi]){ED.sel={p:pi
 
 try{AJ.init()}catch(e){console.error('aj init',e)}
 /* ===== TASK-AJ END ===== */
+/* ===== TASK-AP BEGIN: SC3 sketch-in-3D scene/plane core ===== */
+/* TASK-AP api: window.SC3 = sketch-in-3D scene/plane core (agent P). Public contract for agent Q (UI). Units mm, z up.
+   Implementation lives in ap_scene.js (state, planes, ED swapping), ap_model.js (derived B3 model, faces3, foreign), ap_persist.js (storage, hooks).
+   This file only declares the object and documents every public member; the later files fill the members in.
+
+   SCENE (plain JSON, what SC3.get() returns and SC3.set() takes):
+     {v:2, sketches:[S...], active:'s1', cam:{...}|null, nid:2, live:bool, free:{nodes:[[x,y,z]],bars:[{a,b,role,up}]}}
+     S = {id:'s1', name:'Ground', o:[x,y,z], u:[x,y,z], v:[x,y,z], paths:[ED path objects, PLANE coords mm],
+          fills:[AI fill entries {ax,ay,S:{...}} in plane coords], ext:null | EXT, vis:true}
+     EXT = {h:number(mm), dir:'up'|'centre', taper:100(%), twist:0(deg), top:'open'|'ring'|'brace', bottom:true, mid:0 (mid rails 0..6),
+            flat:false (true = ignore ext, build as flat frame), plus optional AJ.build options: up,every,seg90,tol,includeFills}
+     Plane: u and v are unit, perpendicular; normal n = u x v. A point (x,y) of the sketch sits at world o + x*u + y*v; an extrusion
+     of height h goes along +n (dir 'centre': -h/2..+h/2 along n). Ground = u X, v Y (n = +Z). Front = u X, v Z (n = -Y). Side = u Y, v Z (n = +X).
+     Active sketch: its paths/fills are LIVE in ED.paths / AI.S.fills (the existing 2D editor edits them); SC3.get() syncs them back first.
+     Per sketch runtime-only state (not saved): undo history (ED.hist/ED.fut), ED.view (pan/zoom) and AI fills, swapped on activate.
+
+   CHANGE EVENTS: SC3.onChange(fn) -> unsubscribe fn. fn(kind) is called (sync) after: 'active' (activate), 'scene' (add/remove/dup/rename/vis/set/clear),
+     'plane' (move/rotate/flip), 'ext' (extrude/unextrude), 'paths' (the active sketch was edited in the 2D editor; debounced ~120 ms), 'model' (derived model pushed to B3M).
+
+   LIVE MODE: SC3.live() is false for a plain old Draw job (one sketch, no extrusion, no free bars): then SC3 never touches B3M, so the old
+     Draw -> Make 3D (AJ) -> 3D editor flow behaves exactly as v32. It becomes true automatically on add() of a 2nd sketch, extrude(), setFree() with bars,
+     or SC3.live(true). While live, SC3.model() is pushed to B3M (via B3M.load, no undo step, debounced 150 ms) after every change and the free bars
+     (bars in B3M that are not part of the last derived model) are kept in scene.free.
+*/
+var SC3=(function(){
+var A={v:2};
+function stub(n){return function(){throw new Error('SC3.'+n+' is not loaded')}}
+/* scene -------------------------------------------------------------------------------------------------------------------------------- */
+A.get=stub('get');            /* ()-> deep copy of the scene (active sketch synced from ED). Adopts the current ED.paths as sketch s1 'Ground' if the scene is empty. */
+A.set=stub('set');            /* (scene, {silent:bool}) replace the whole scene (validated/sanitised; unknown/old shapes tolerated); loads the active sketch into ED. */
+A.clear=stub('clear');        /* () remove every sketch/free bar; ED.paths emptied; scene.live=false. */
+A.isEmpty=stub('isEmpty');    /* ()-> true when no sketch has any path and no extrusion/free bars exist. */
+A.onChange=stub('onChange');  /* (fn)-> unsubscribe function. See CHANGE EVENTS. */
+A.live=stub('live');          /* ()-> bool ; (true|false) sets live mode (true = derived model is pushed to B3M from now on). */
+A.version=stub('version');    /* ()-> integer that increases on every change (cheap cache key). */
+A.cam=stub('cam');            /* ()-> saved 3D camera object or null ; (cam) stores it (saved with the project, never fires 'scene'). */
+/* sketches ----------------------------------------------------------------------------------------------------------------------------- */
+A.list=stub('list');          /* ()-> [{id,name,vis,ext:bool,active:bool,n:pathCount,o,u,v}] lightweight list for the sketch chips/menu. */
+A.sketch=stub('sketch');      /* (id)-> deep copy of one sketch object (paths synced) or null. */
+A.active=stub('active');      /* ()-> id of the active sketch (creates 's1' from ED.paths if there is none). */
+A.add=stub('add');            /* ({name,o,u,v,paths?,fills?,activate?=true})-> new id ('s2'...). o/u/v default Ground. u,v are normalised/orthogonalised. Makes scene live if it is the 2nd sketch. */
+A.remove=stub('remove');      /* (id)-> bool. Never removes the last sketch (it is emptied instead). Activates a neighbour if the active one goes. */
+A.rename=stub('rename');      /* (id,name) */
+A.dup=stub('dup');            /* (id)-> new id: copy of paths, fills, plane, ext (name 'X copy'); the copy is activated. */
+A.activate=stub('activate');  /* (id)-> bool. Saves ED.paths/hist/view/AI fills of the old sketch, loads the new one's (hist, view, fills, paths); clears selection; re-renders the editor; fires 'active'. */
+A.vis=stub('vis');            /* (id,bool) show/hide a sketch in the derived model (and in Q's 3D view). */
+/* planes ------------------------------------------------------------------------------------------------------------------------------- */
+A.basis=stub('basis');        /* (id)-> {o,u,v,n} (copies). */
+A.toWorld=stub('toWorld');    /* (id,[x,y])-> [X,Y,Z]. */
+A.toPlane=stub('toPlane');    /* (id,[X,Y,Z])-> [x,y] (orthogonal projection onto the plane). */
+A.dist=stub('dist');          /* (id,[X,Y,Z])-> signed distance of the point from the plane along n. */
+A.standardPlane=stub('standardPlane'); /* ('ground'|'front'|'side', offset=0)-> {name,o,u,v} plane spec (offset along that plane's normal, mm). Feed it to SC3.add. */
+A.planeFromFace=stub('planeFromFace'); /* (faceRef)-> {name,o,u,v}: faceRef is a SC3.faces3() entry or {sk,fid}. Plane through the face; for extrusion top/bottom/side faces and flat sketch faces: o = face anchor, normal pointing outward, u = a horizontal-ish edge direction. */
+A.planeParallel=stub('planeParallel'); /* (id,d)-> {name,o,u,v} parallel to sketch id offset d mm along its normal. */
+A.planeFrom3=stub('planeFrom3');       /* (p,q,r)-> {name,o,u,v} through three points (o=p, u=q-p normalised, v in plane toward r); null if collinear. */
+A.moveSketch=stub('moveSketch');       /* (id,[dx,dy,dz]) translate plane (sketch and its extrusion move with it). */
+A.rotateSketch=stub('rotateSketch');   /* (id,axisPoint3,axisDir3,angleRad) rotate plane about an axis. */
+A.flip=stub('flip');          /* (id) reverse the normal (v -> -v keeping u) so the extrusion goes the other way; the sketch is mirrored in plane coords so it stays where it is in space. */
+/* extrusion ---------------------------------------------------------------------------------------------------------------------------- */
+A.extrude=stub('extrude');    /* (id,opts)-> bool. opts = EXT fields (h required >0 unless the sketch's own default is wanted: h omitted -> AJ default = shorter bbox side). Sets sk.ext (editable any time: call again to change). */
+A.unextrude=stub('unextrude');/* (id)-> bool. sk.ext = null (sketch is flat again). */
+A.ext=stub('ext');            /* (id)-> copy of EXT or null. */
+A.extDefaults=stub('extDefaults'); /* (id)-> default EXT for the sketch (h = shorter side, etc., from AJ.defaults). */
+/* derived geometry -------------------------------------------------------------------------------------------------------------------- */
+A.model=stub('model');        /* ()-> B3 model {v:1,nodes,bars,plates:[],grp:[]} of all visible sketches + scene.free. Extruded: AJ.build in plane coords then mapped to world; flat: bars on the plane
+                                 (each straight segment a bar, arcs chord-split with the AJ rule, nodes merged within 0.5 mm, duplicate bars dropped); fills of faces become bars in the plane. */
+A.problems=stub('problems');  /* ()-> [string] AJ.validate(model()) problems + notes of the last build (skipped fills etc). */
+A.faces3=stub('faces3');      /* ()-> [{sk,fid,kind:'sketch'|'top'|'bottom'|'side',poly3:[[X,Y,Z]..],holes3:[[..]..],anchor3,plane:{o,u,v,n}}] every sketch face (AI faces ids F1..) of visible sketches + every extrusion top/bottom/side face (fid 'p<pathIndex>.top', 'p<pathIndex>.bottom', 'p<pathIndex>.s<segmentIndex>'). */
+A.foreign=stub('foreign');    /* (id)-> {nodes:[[x,y,label]],segs:[{p:[x,y],q:[x,y],b:bulge,label}],lines:[{P:[x,y],u:[x,y],label}]} reference geometry of the OTHER visible sketches and extrusions,
+                                 in plane coords of sketch id. Used by the AH snap engine through SK.extraTargets (installed by ap_persist.js for the active sketch). */
+A.setFree=stub('setFree');    /* ({nodes,bars}|null) replace scene.free. */
+A.getFree=stub('getFree');    /* ()-> copy of scene.free. */
+A.reselect=stub('reselect');  /* () re-read ED/AI state into the scene now (normally automatic). */
+window.SC3=A;
+return A;
+})();
+
+/* TASK-AP scene: state, planes, per-sketch ED swapping. Fills the members of SC3 declared in ap_api.js. */
+(function(){
+var A=SC3,S={sk:[],active:null,cam:null,nid:1,live:false,free:{nodes:[],bars:[]}},RT={},ver=0,cbs=[],busy=0,lastSig=null,tmr=null;
+A._S=S;A._RT=RT;
+function clone(o){return o==null?o:JSON.parse(JSON.stringify(o))}
+function hasED(){return typeof ED!=='undefined'&&ED&&ED.paths}
+function aiS(){return window.AI&&AI.S}
+function find(id){for(var i=0;i<S.sk.length;i++)if(S.sk[i].id===id)return S.sk[i];return null}
+/* ---- vectors ---- */
+function dot(a,b){return a[0]*b[0]+a[1]*b[1]+a[2]*b[2]}
+function cross(a,b){return [a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]]}
+function add(a,b){return [a[0]+b[0],a[1]+b[1],a[2]+b[2]]}
+function sub(a,b){return [a[0]-b[0],a[1]-b[1],a[2]-b[2]]}
+function mul(a,k){return [a[0]*k,a[1]*k,a[2]*k]}
+function len(a){return Math.sqrt(dot(a,a))}
+function unit(a){var l=len(a);return l<1e-12?[0,0,0]:mul(a,1/l)}
+function fin3(a){return a&&a.length===3&&a.every(function(x){return isFinite(x)})}
+function orth(u,v){
+  u=fin3(u)?unit(u):[1,0,0];if(len(u)<1e-9)u=[1,0,0];
+  v=fin3(v)?v:[0,1,0];v=sub(v,mul(u,dot(u,v)));if(len(v)<1e-9){var t=Math.abs(u[2])<.9?[0,0,1]:[0,1,0];v=sub(t,mul(u,dot(u,t)))}
+  return {u:u,v:unit(v)};
+}
+A._v={dot:dot,cross:cross,add:add,sub:sub,mul:mul,len:len,unit:unit,orth:orth};
+function r6(a){return a.map(function(x){return Math.round(x*1e6)/1e6})}
+/* ---- bookkeeping ---- */
+function sig(){if(!hasED())return null;var f=aiS()?aiS().fills:[];return JSON.stringify([ED.paths,f])}
+var ovr=0;
+function changed(kind){ver++;if(kind!=='paths')ovr++;cbs.slice().forEach(function(f){try{f(kind)}catch(e){if(window.console)console.error('sc3 cb',e)}});if(A._after)A._after(kind)}
+A.onChange=function(f){cbs.push(f);return function(){var i=cbs.indexOf(f);if(i>=0)cbs.splice(i,1)}};
+A.version=function(){pull();return ver};
+/* copy ED/AI state of the active sketch into the scene. returns true if it differed */
+function pull(){
+  if(!hasED()||!S.active)return false;var k=find(S.active);if(!k)return false;
+  var s=sig();if(s===lastSig)return false;lastSig=s;
+  k.paths=clone(ED.paths);if(aiS())k.fills=clone(aiS().fills||[]);ver++;return true;
+}
+A._pull=pull;A._emit=function(kind){cbs.slice().forEach(function(f){try{f(kind)}catch(e){}})};A._fire=function(k){changed(k)};A._ovr=function(){return ovr};A._reset=function(){S.sk=[];S.active=null;S.cam=null;S.live=false;S.free={nodes:[],bars:[]};S.nid=1;for(var q in RT)delete RT[q];lastSig=null;changed('scene')};
+function ensure(){
+  if(S.sk.length)return;
+  var k={id:'s1',name:'Ground',o:[0,0,0],u:[1,0,0],v:[0,1,0],paths:hasED()?clone(ED.paths):[],fills:aiS()?clone(aiS().fills||[]):[],ext:null,vis:true};
+  S.sk.push(k);S.active='s1';S.nid=2;lastSig=sig();
+}
+A.reselect=function(){lastSig=null;ensure();pull()};
+/* ED <-> sketch swapping */
+function saveRT(id){
+  if(!hasED()||!id)return;RT[id]={hist:ED.hist,fut:ED.fut,view:ED.view,id:ED.id};
+}
+function loadInto(k){
+  if(!hasED())return;
+  var rt=RT[k.id];
+  ED.paths=clone(k.paths||[]);ED.hist=rt?rt.hist:[];ED.fut=rt?rt.fut:[];
+  var mx=0;ED.paths.forEach(function(p){if(p.id>mx)mx=p.id});if(rt&&rt.id>ED.id)ED.id=rt.id;if(mx>=ED.id)ED.id=mx+1;
+  ED.sel=null;ED.ms={n:{},s:{}};ED.line=null;ED.drag=null;ED.tmp=null;ED.guides=[];ED.hover=null;ED.pts=[];
+  var a=aiS();if(a){a.fills=clone(k.fills||[]);a.selPts=[];a._sig=null;a._res=null;a.list=[];try{AI.reset()}catch(e){}}
+  lastSig=sig();
+  busy++;
+  try{
+    if(rt&&rt.view)ED.view=rt.view;else if(typeof fitView==='function')fitView();
+    if(typeof selDerive==='function')try{selDerive()}catch(e){}
+    if(typeof edChanged==='function')edChanged(1);
+  }catch(e){if(window.console)console.error('sc3 load',e)}
+  busy--;lastSig=sig();
+}
+A.activate=function(id){
+  ensure();var k=find(id);if(!k)return false;if(S.active===id)return true;
+  pull();saveRT(S.active);S.active=id;loadInto(k);changed('active');return true;
+};
+A.active=function(){ensure();return S.active};
+/* ---- scene ---- */
+function sanSk(o,i){
+  var b=orth(o.u,o.v),e=null;
+  if(o.ext&&typeof o.ext==='object'&&!o.ext.flat)e=clone(o.ext);
+  else if(o.ext&&o.ext.flat)e=clone(o.ext);
+  return {id:String(o.id||('s'+(i+1))),name:String(o.name||('Sketch '+(i+1))),o:fin3(o.o)?o.o.slice():[0,0,0],u:b.u,v:b.v,
+    paths:Array.isArray(o.paths)?clone(o.paths):[],fills:Array.isArray(o.fills)?clone(o.fills):[],ext:e,vis:o.vis!==false};
+}
+A.set=function(sc,opt){
+  sc=sc||{};var arr=Array.isArray(sc.sketches)?sc.sketches:[],seen={};
+  S.sk=arr.map(sanSk).filter(function(k){if(seen[k.id])return false;seen[k.id]=1;return true});
+  if(!S.sk.length)S.sk=[{id:'s1',name:'Ground',o:[0,0,0],u:[1,0,0],v:[0,1,0],paths:[],fills:[],ext:null,vis:true}];
+  S.active=find(sc.active)?sc.active:S.sk[0].id;
+  var mx=0;S.sk.forEach(function(k){var m=/^s(\d+)$/.exec(k.id);if(m&&+m[1]>mx)mx=+m[1]});S.nid=Math.max(mx+1,sc.nid||0);
+  var wasLive=S.live;S.cam=sc.cam||null;S.live=!!sc.live;
+  S.free=sc.free&&sc.free.bars&&sc.free.nodes?clone(sc.free):{nodes:[],bars:[]};
+  for(var q in RT)delete RT[q];
+  loadInto(find(S.active));
+  if(wasLive&&!S.live&&A._pushEmpty)A._pushEmpty();/* leaving live mode: clear B3M so a later _goLive does not capture stale bars as free bars */
+  if(!(opt&&opt.silent))changed('scene');return true;
+};
+A.clear=function(){
+  var was=S.live;
+  S.sk=[];S.active=null;S.cam=null;S.live=false;S.free={nodes:[],bars:[]};S.nid=1;for(var q in RT)delete RT[q];
+  S.sk=[{id:'s1',name:'Ground',o:[0,0,0],u:[1,0,0],v:[0,1,0],paths:[],fills:[],ext:null,vis:true}];S.active='s1';S.nid=2;
+  loadInto(S.sk[0]);changed('scene');if(was&&A._pushEmpty)A._pushEmpty();
+};
+A.get=function(){
+  ensure();pull();
+  return {v:2,sketches:clone(S.sk),active:S.active,cam:clone(S.cam),nid:S.nid,live:S.live,free:clone(S.free)};
+};
+A.isEmpty=function(){
+  if(!S.sk.length)return !(hasED()&&ED.paths.length)&&!S.free.bars.length;
+  pull();return !S.free.bars.length&&S.sk.every(function(k){return !k.paths.length});
+};
+A.live=function(on){
+  if(on===undefined)return S.live;
+  on=!!on;if(on===S.live)return S.live;
+  S.live=on;if(on&&A._goLive)A._goLive();changed('scene');return S.live;
+};
+A.cam=function(c){if(c===undefined)return clone(S.cam);S.cam=clone(c);ver++;if(A._after)A._after('cam');return clone(S.cam)};
+A.list=function(){
+  ensure();pull();
+  return S.sk.map(function(k){return {id:k.id,name:k.name,vis:k.vis,ext:!!(k.ext&&!k.ext.flat),active:k.id===S.active,n:k.paths.length,o:k.o.slice(),u:k.u.slice(),v:k.v.slice()}});
+};
+A.sketch=function(id){ensure();pull();return clone(find(id))};
+A.add=function(p){
+  ensure();pull();p=p||{};
+  var id='s'+(S.nid++),b=orth(p.u||[1,0,0],p.v||[0,1,0]);
+  var k={id:id,name:p.name||('Sketch '+(S.sk.length+1)),o:fin3(p.o)?p.o.slice():[0,0,0],u:b.u,v:b.v,paths:clone(p.paths||[]),fills:clone(p.fills||[]),ext:null,vis:true};
+  S.sk.push(k);
+  if(S.sk.length>=2&&!S.live){S.live=true;if(A._goLive)A._goLive()}
+  changed('scene');
+  if(p.activate!==false)A.activate(id);
+  return id;
+};
+A.remove=function(id){
+  ensure();var k=find(id);if(!k)return false;pull();
+  if(S.sk.length===1){k.paths=[];k.fills=[];k.ext=null;if(S.active===id)loadInto(k);changed('scene');return true}
+  var i=S.sk.indexOf(k),was=S.active===id;S.sk.splice(i,1);delete RT[id];
+  if(was){var nk=S.sk[Math.min(i,S.sk.length-1)];S.active=nk.id;loadInto(nk);changed('active')}
+  changed('scene');return true;
+};
+A.rename=function(id,name){var k=find(id);if(!k)return false;k.name=String(name||k.name);ver++;changed('scene');return true};
+A.dup=function(id){
+  ensure();pull();var k=find(id);if(!k)return null;
+  var n=clone(k);n.id='s'+(S.nid++);n.name=k.name+' copy';S.sk.push(n);
+  if(S.sk.length>=2&&!S.live){S.live=true;if(A._goLive)A._goLive()}
+  changed('scene');A.activate(n.id);return n.id;
+};
+A.vis=function(id,b){var k=find(id);if(!k)return false;k.vis=!!b;ver++;changed('scene');return true};
+/* ---- planes ---- */
+A.basis=function(id){ensure();var k=find(id);if(!k)return null;return {o:k.o.slice(),u:k.u.slice(),v:k.v.slice(),n:cross(k.u,k.v)}};
+A.toWorld=function(id,p){var k=find(id);return add(k.o,add(mul(k.u,p[0]),mul(k.v,p[1])))};
+A.toPlane=function(id,P){var k=find(id),d=sub(P,k.o);return [dot(d,k.u),dot(d,k.v)]};
+A.dist=function(id,P){var k=find(id);return dot(sub(P,k.o),cross(k.u,k.v))};
+A.standardPlane=function(kind,off){
+  off=+off||0;kind=String(kind||'ground').toLowerCase();
+  if(kind==='front')return {name:'Front'+(off?' '+off:''),o:[0,-off,0],u:[1,0,0],v:[0,0,1]};
+  if(kind==='side')return {name:'Side'+(off?' '+off:''),o:[off,0,0],u:[0,1,0],v:[0,0,1]};
+  return {name:'Ground'+(off?' '+off:''),o:[0,0,off],u:[1,0,0],v:[0,1,0]};
+};
+A.planeParallel=function(id,d){
+  var b=A.basis(id),k=find(id);if(!b)return null;
+  return {name:k.name+' +'+Math.round(d*100)/100,o:add(b.o,mul(b.n,d)),u:b.u,v:b.v};
+};
+A.planeFrom3=function(p,q,r){
+  var u=sub(q,p),w=sub(r,p),n=cross(u,w);if(len(n)<1e-6*Math.max(1,len(u)*len(w)))return null;
+  var b=orth(u,w);return {name:'3 points',o:p.slice(),u:b.u,v:b.v};
+};
+A._planeFromNormal=function(o,n,hint){
+  n=unit(n);var u;
+  if(hint&&len(sub(hint,mul(n,dot(hint,n))))>1e-6)u=unit(sub(hint,mul(n,dot(hint,n))));
+  else if(Math.abs(n[2])>0.99)u=[1,0,0];else u=unit(cross([0,0,1],n));
+  return {o:o.slice(),u:u,v:unit(cross(n,u))};
+};
+A.moveSketch=function(id,dv){
+  var k=find(id);if(!k||!fin3(dv))return false;k.o=add(k.o,dv);ver++;changed('plane');return true;
+};
+A.rotateSketch=function(id,P,ax,ang){
+  var k=find(id);if(!k||!fin3(P)||!fin3(ax))return false;ax=unit(ax);if(len(ax)<1e-9)return false;
+  var c=Math.cos(ang),s=Math.sin(ang);
+  function rd(d){return add(add(mul(d,c),mul(cross(ax,d),s)),mul(ax,dot(ax,d)*(1-c)))}
+  k.o=add(P,rd(sub(k.o,P)));var b=orth(rd(k.u),rd(k.v));k.u=b.u;k.v=b.v;ver++;changed('plane');return true;
+};
+function mirrorY(k){
+  k.paths.forEach(function(p){if(p.pts)p.pts=p.pts.map(function(q){var r=q.slice();r[1]=-r[1];if(r.length>2)r[2]=-(r[2]||0);return r});delete p.par});
+  (k.fills||[]).forEach(function(f){if(f.ay!=null)f.ay=-f.ay;if(f.S){if(f.S.cy!=null)f.S.cy=-f.S.cy;if(f.S.ang)f.S.ang=-f.S.ang;if(f.S.a0)f.S.a0=-f.S.a0}});
+}
+A.flip=function(id){
+  ensure();pull();var k=find(id);if(!k)return false;
+  mirrorY(k);k.v=mul(k.v,-1);
+  if(S.active===id){loadInto(k)}
+  ver++;changed('plane');return true;
+};
+/* ---- polling of the 2D editor (edits made by the existing Draw tools) ---- */
+A._tick=function(){
+  if(busy||!hasED()||!S.active)return;
+  if(pull()){clearTimeout(tmr);tmr=setTimeout(function(){changed('paths')},120)}
+};
+A._busy=function(){return busy};
+A._find=find;A._ensure=ensure;A._clone=clone;
+})();
+
+/* TASK-AP model: derived B3 model of the scene, faces3, foreign snapping geometry, push to B3M. */
+(function(){
+var A=SC3,S=A._S,V=A._v,MERGE=0.5,cache=null,lastDerived=null,pushing=0,pushT=null,notes=[];
+function clone(o){return JSON.parse(JSON.stringify(o))}
+function hyp(a,b){return Math.sqrt(a*a+b*b)}
+function barW(){try{var m=curMat();return m&&m.bs>0?m.bs:20}catch(e){return 20}}
+function frameW(){try{return wr()}catch(e){return barW()}}
+function W(k,p){ /* plane (x,y[,z along n]) -> world */
+  var n=V.cross(k.u,k.v);return [k.o[0]+k.u[0]*p[0]+k.v[0]*p[1]+n[0]*(p[2]||0),k.o[1]+k.u[1]*p[0]+k.v[1]*p[1]+n[1]*(p[2]||0),k.o[2]+k.u[2]*p[0]+k.v[2]*p[1]+n[2]*(p[2]||0)];
+}
+function NodeTab(){
+  var nodes=[],grid={};
+  return {nodes:nodes,add:function(x,y,z){
+    var cx=Math.floor(x/MERGE),cy=Math.floor(y/MERGE),cz=Math.floor(z/MERGE),i,j,k,L,m;
+    for(i=-1;i<=1;i++)for(j=-1;j<=1;j++)for(k=-1;k<=1;k++){L=grid[(cx+i)+','+(cy+j)+','+(cz+k)];if(L)for(m=0;m<L.length;m++){var q=nodes[L[m]];if(Math.sqrt((q[0]-x)*(q[0]-x)+(q[1]-y)*(q[1]-y)+(q[2]-z)*(q[2]-z))<=MERGE)return L[m]}}
+    var id=nodes.length;nodes.push([x,y,z]);var kk=cx+','+cy+','+cz;(grid[kk]=grid[kk]||[]).push(id);return id}};
+}
+/* ---- faces of a sketch (same ids as the Faces panel: F1.. ordered top-left first) ---- */
+function order(fs){
+  if(!fs.length)return fs;var y0=1e18,y1=-1e18;fs.forEach(function(f){if(f.centroid[1]<y0)y0=f.centroid[1];if(f.centroid[1]>y1)y1=f.centroid[1]});
+  var band=Math.max((y1-y0)/6,1);
+  return fs.slice().sort(function(a,b){var ra=Math.round(-a.centroid[1]/band),rb=Math.round(-b.centroid[1]/band);return ra!==rb?ra-rb:a.centroid[0]-b.centroid[0]});
+}
+function facesOf(paths){
+  if(typeof FACES==='undefined')return [];
+  var its=paths.filter(function(p){return p.pts&&p.pts.length>=2}).map(function(p){return {pts:p.pts,closed:!!p.closed}});
+  if(!its.length)return [];
+  var tol=.5,sl=1;try{tol=AI.S.tol;sl=AI.S.sliverT}catch(e){}
+  var fs=order(FACES.build(its,{tol:tol,sliverT:sl}).faces);fs.forEach(function(f,i){f.id='F'+(i+1);f.no=i+1});return fs;
+}
+/* fills of one sketch -> [{id,anchor,bars:[{p,q,set}]}] (pure copy of the layout part of AI.build) */
+function fillList(k,w){
+  var out={list:[],skipped:[]};
+  if(!(k.fills&&k.fills.length)||typeof FILL==='undefined'||typeof FACES==='undefined'||!window.AI)return out;
+  /* same outline the Faces panel fills (drawb): closed shapes are offset by the 'drawn as' reference (outside edge / centre) */
+  var ref=0;try{ref=sel('dref')}catch(e){}
+  var cp=k.paths.map(function(p){
+    var q={closed:p.closed,pts:p.pts.map(function(a){return [a[0],a[1],a[2]||0]})};
+    try{if(q.closed&&ref>0){var ccw=polyArea(samplePath(q,4))>0,inw=ccw?1:-1;q=offPath(q,inw*(ref===1?1:-1)*w/2)}}catch(e){}
+    return q});
+  var fs=facesOf(cp);fs.forEach(function(f){f.fill=null});
+  k.fills.forEach(function(e){for(var i=0;i<fs.length;i++)if(!fs[i].fill&&FACES.inFace([e.ax,e.ay],fs[i])){fs[i].fill=e;break}});
+  fs.forEach(function(f){
+    var e=f.fill;if(!e)return;
+    try{
+      var Sx=AI.normS(e.S,w),sw;
+      if(Sx.fp===0)sw=(typeof MATS!=='undefined'&&MATS[0]&&MATS[0].w)||w;
+      else sw=matInfo([0,0,1,2,2,3,4][Sx.fp],Sx.fw,Sx.fth,Sx.fp===4?1:0).w;
+      var d=w/2+Math.max(0,Sx.margin||0),ins=FACES.inset(f,d,{sag:.01,tol:1e-4});
+      if(ins.empty)return;
+      var L=FILL.layout({loops:ins.loops,centroid:f.centroid,anchor:f.anchor},{type:Sx.type,sw:sw,md:Sx.md,n:Sx.n,g:Sx.g,p:Sx.p,lay:Sx.lay,F:Sx.F,ang:Sx.ang,ang2:Sx.ang2,both:Sx.both,ends:Sx.ends,a0:Sx.a0,hub:Sx.hub,cx:Sx.cx,cy:Sx.cy,gam:Sx.gam,tag:f.id,minL:Math.max(sw,4)},{slatLayout:slatLayout});
+      var bars=[],sk2=0;
+      L.bars.forEach(function(b){
+        if(!b.c0||!b.c1)return;
+        var two=(Sx.type==='grid'||(Sx.type==='diag'&&Sx.both))&&b.set===1;
+        if(two){sk2++;return}
+        bars.push({p:[b.c0[0],b.c0[1]],q:[b.c1[0],b.c1[1]],set:b.set||0})});
+      if(sk2)out.skipped.push(f.id+': the second layer ('+sk2+' bar'+(sk2>1?'s':'')+') of a crossing fill is not converted.');
+      if(bars.length)out.list.push({id:f.id,anchor:f.anchor.slice(),bars:bars});
+    }catch(err){out.skipped.push(f.id+': fill could not be converted ('+(err&&err.message||err)+').')}
+  });
+  return out;
+}
+/* ---- extrusion options (v32 defaults, see aj_ui newSettings/buildOpts) ---- */
+function usable(k){return k.paths.filter(function(p){return p.pts&&p.pts.length>=2})}
+A.extDefaults=function(id){
+  A._ensure();var k=A._find(id);if(!k)return null;var ps=usable(k),d=AJ.defaults(ps);
+  return {h:d.h,dir:'up',taper:100,twist:0,top:'ring',bottom:true,mid:0,flat:false,up:d.up,every:d.every,seg90:8,tol:0,includeFills:true};
+};
+function num(v,d){v=parseFloat(v);return isFinite(v)?v:d}
+A.extrude=function(id,o){
+  A._ensure();A._pull();var k=A._find(id);if(!k)return false;
+  var d=A.extDefaults(id),e=Object.assign({},k.ext&&!k.ext.flat?k.ext:d,o||{});
+  e.h=num(e.h,d.h);if(!(e.h>0))e.h=d.h;
+  e.dir=e.dir==='centre'||e.dir==='center'?'centre':'up';e.taper=Math.max(0,num(e.taper,100));e.twist=num(e.twist,0);
+  e.top=['open','ring','brace'].indexOf(e.top)<0?'ring':e.top;e.bottom=e.bottom!==false;e.mid=Math.max(0,Math.min(6,Math.round(num(e.mid,0))));e.flat=!!e.flat;
+  if(['corners','arcs','every'].indexOf(e.up)<0)e.up=d.up;e.every=Math.max(1,num(e.every,d.every));
+  e.seg90=Math.max(1,Math.min(90,Math.round(num(e.seg90,8))));e.tol=Math.max(0,num(e.tol,0));e.includeFills=e.includeFills!==false;
+  k.ext=e;if(!S.live){S.live=true;if(A._goLive)A._goLive()}
+  changedExt();return true;
+};
+function changedExt(){A._fire('ext')}
+A.unextrude=function(id){A._ensure();var k=A._find(id);if(!k||!k.ext)return false;k.ext=null;changedExt();return true};
+A.ext=function(id){var k=A._find(id);return k&&k.ext?clone(k.ext):null};
+/* ---- derived model ---- */
+function extOf(k){return k.ext&&!k.ext.flat&&k.ext.h>0?k.ext:null}
+function buildSketch(k,T,addBar,rep){
+  var w=frameW(),paths=usable(k);if(!paths.length)return [];
+  var e=extOf(k),fl=fillList(k,w),sbars=[];
+  if(fl.skipped.length)fl.skipped.forEach(function(t){rep.notes.push(k.name+': '+t)});
+  function put(a,b,role,extra){var r=addBar(a,b,role,extra);if(r)sbars.push(r)}
+  if(e){
+    var o={h:e.h,dir:e.dir,taper:e.taper,twist:e.twist,top:e.top,bottom:e.bottom,mids:e.mid,up:e.up,every:e.every,seg90:e.seg90,tol:e.tol,snap:Math.max(8,Math.min(40,1.5*barW())),bw:barW()};
+    if(e.includeFills!==false&&fl.list.length){o.includeFills=true;o.fills=fl.list;o.fillSkipped=fl.skipped}
+    var r2={},m=AJ.build(paths,o,r2);(r2.notes||[]).forEach(function(t){rep.notes.push(k.name+': '+t)});
+    var map=m.nodes.map(function(q){var p=W(k,q);return T.add(p[0],p[1],p[2])});
+    m.bars.forEach(function(b){put(map[b.a],map[b.b],b.role,b.fill?{fill:true}:null)});
+    return sbars;
+  }
+  /* flat: outline segments become bars lying in the plane */
+  var no=AJ.norm({seg90:8,tol:0}),rails=[];
+  paths.forEach(function(p){
+    var F=AJ.flatten(p,no);if(!F)return;var ids=F.pts.map(function(q){var p3=W(k,q);return T.add(p3[0],p3[1],p3[2])}),m=F.closed?F.n:F.n-1,j;
+    for(j=0;j<m;j++){var a=ids[j],b=ids[(j+1)%F.n],r=addBar(a,b,'Rail',null);if(r){sbars.push(r);rails.push({bar:r,A:F.pts[j],B:F.pts[(j+1)%F.n]})}}
+  });
+  /* fills: ends snap to the nearest outline bar of this sketch (split there) like AJ does for the top ring */
+  var snap=Math.max(8,Math.min(40,1.5*barW())),free=0,added=0;
+  function endNode(pt){
+    var best=null,bd=snap;
+    rails.forEach(function(rl){var dx=rl.B[0]-rl.A[0],dy=rl.B[1]-rl.A[1],L2=dx*dx+dy*dy;if(L2<1e-9)return;
+      var t=Math.max(0,Math.min(1,((pt[0]-rl.A[0])*dx+(pt[1]-rl.A[1])*dy)/L2)),qx=rl.A[0]+dx*t,qy=rl.A[1]+dy*t,d=hyp(pt[0]-qx,pt[1]-qy);if(d<=bd){bd=d;best={rl:rl,x:qx,y:qy}}});
+    if(!best){free++;var p3=W(k,pt);return T.add(p3[0],p3[1],p3[2])}
+    var p4=W(k,[best.x,best.y]),id=T.add(p4[0],p4[1],p4[2]);
+    if(id!==best.rl.bar.a&&id!==best.rl.bar.b)best.rl=A._split(best.rl,id,rails,addBar,sbars,best.x,best.y);
+    return id;
+  }
+  fl.list.forEach(function(f){f.bars.forEach(function(b){var a=endNode(b.p),c=endNode(b.q);if(a!==c){var r=addBar(a,c,'Rail',{fill:true});if(r){sbars.push(r);added++}}})});
+  if(free)rep.notes.push(k.name+': '+free+' fill bar end'+(free>1?'s do':' does')+' not touch the outline and hang free.');
+  return sbars;
+}
+/* split a flat outline bar in two at node id (bar objects are the model bars, mutated) */
+A._split=function(rl,id,rails,addBar,sbars,x,y){
+  var bar=rl.bar,old=bar.b;bar.b=id;
+  var nb=addBar(id,old,bar.role,null,true);if(nb)sbars.push(nb);
+  var left={bar:bar,A:rl.A,B:[x,y]},right={bar:nb,A:[x,y],B:rl.B};
+  var i=rails.indexOf(rl);rails.splice(i,1,left);if(nb)rails.push(right);return left;
+};
+function derive(){
+  var T=NodeTab(),bars=[],key={},per={},rep={notes:[]};
+  function addBar(a,b,role,extra,force){
+    if(a===b)return null;var kk=a<b?a+'_'+b:b+'_'+a;
+    var q=T.nodes[a],r=T.nodes[b];if(Math.sqrt((q[0]-r[0])*(q[0]-r[0])+(q[1]-r[1])*(q[1]-r[1])+(q[2]-r[2])*(q[2]-r[2]))<1e-6)return null;
+    if(force){/* a split replaced this key: drop the old registration */}
+    if(key[kk]!==undefined&&!force)return null;
+    var bar={a:a,b:b,role:role,up:null};if(extra&&extra.fill)bar.fill=true;key[kk]=bars.length;bars.push(bar);return bar;
+  }
+  S.sk.forEach(function(k){
+    if(!k.vis)return;
+    try{per[k.id]=buildSketch(k,T,addBar,rep)}catch(err){per[k.id]=[];rep.notes.push(k.name+': could not be built ('+(err&&err.message||err)+')')}
+  });
+  var nSk=bars.length;
+  /* free bars (3D lines drawn with the old editor) */
+  var F=S.free;
+  if(F&&F.bars&&F.bars.length){var fm=F.nodes.map(function(q){return T.add(q[0],q[1],q[2])});F.bars.forEach(function(b){addBar(fm[b.a],fm[b.b],b.role||'Bar',null)});bars.forEach(function(b,i){if(i>=nSk)b.free=true})}
+  var model={v:1,nodes:T.nodes.map(function(q){return [Math.round(q[0]*1e4)/1e4,Math.round(q[1]*1e4)/1e4,Math.round(q[2]*1e4)/1e4]}),
+    bars:bars.map(function(b){return {a:b.a,b:b.b,role:b.role,up:null}}),plates:[],grp:[]};
+  /* bar registry keys must follow splits: rebuild a duplicate check */
+  var seen={};model.bars=model.bars.filter(function(b){if(b.a===b.b)return false;var kk=b.a<b.b?b.a+'_'+b.b:b.b+'_'+b.a;if(seen[kk])return false;seen[kk]=1;return true});
+  return {model:model,rep:rep,per:per,bars:bars,nodes:T.nodes};
+}
+function curCache(){
+  A._ensure();A._pull();var key=A.version()+'|'+barW()+'|'+frameW();
+  if(cache&&cache.key===key)return cache;
+  var d=derive();d.key=key;d.problems=AJ.validate(d.model);cache=d;return d;
+}
+A.model=function(){return clone(curCache().model)};
+A.problems=function(){var c=curCache();return c.problems.concat(c.rep.notes)};
+A._derived=function(){return curCache()};
+/* ---- faces3 ---- */
+function centreOf(P,closed){
+  if(closed){var a=0,cx=0,cy=0,i,p,q,c;for(i=0;i<P.length;i++){p=P[i];q=P[(i+1)%P.length];c=p[0]*q[1]-q[0]*p[1];a+=c;cx+=(p[0]+q[0])*c;cy+=(p[1]+q[1])*c}a/=2;if(Math.abs(a)>1e-6)return [cx/(6*a),cy/(6*a)]}
+  var x0=1e18,y0=1e18,x1=-1e18,y1=-1e18;P.forEach(function(q){x0=Math.min(x0,q[0]);y0=Math.min(y0,q[1]);x1=Math.max(x1,q[0]);y1=Math.max(y1,q[1])});return [(x0+x1)/2,(y0+y1)/2];
+}
+function inPoly(pt,pl){var c=false,i,j,a,b;for(i=0,j=pl.length-1;i<pl.length;j=i++){a=pl[i];b=pl[j];if((a[1]>pt[1])!==(b[1]>pt[1])&&pt[0]<(b[0]-a[0])*(pt[1]-a[1])/(b[1]-a[1])+a[0])c=!c}return c}
+function polyCentroid3(P){var s=[0,0,0];P.forEach(function(p){s=V.add(s,p)});return V.mul(s,1/P.length)}
+function planeOf(k,anchor3,n){var b=A._planeFromNormal(anchor3,n,null);return {o:b.o,u:b.u,v:b.v,n:V.unit(n)}}
+A.faces3=function(){
+  A._ensure();A._pull();var out=[];
+  S.sk.forEach(function(k){
+    if(!k.vis)return;var n=V.cross(k.u,k.v),pl={o:k.o.slice(),u:k.u.slice(),v:k.v.slice(),n:n},e=extOf(k);
+    if(!e){
+      facesOf(k.paths).forEach(function(f){
+        out.push({sk:k.id,fid:f.id,kind:'sketch',poly3:f.poly.map(function(q){return W(k,q)}),holes3:(f.holes||[]).map(function(h){return h.map(function(q){return W(k,q)})}),anchor3:W(k,f.anchor),plane:pl});
+      });
+      return;
+    }
+    var no=AJ.norm({seg90:e.seg90,tol:e.tol,up:e.up}),sh=[];
+    k.paths.forEach(function(p,pi){if(!p.pts||p.pts.length<2)return;var F=AJ.flatten(p,no);if(F)sh.push({pi:pi,F:F,c:centreOf(F.pts,F.closed)})});
+    var z0=e.dir==='centre'?-e.h/2:0,sc1=e.taper/100;
+    sh.forEach(function(s){
+      function pos(q,t){var sc=1+(sc1-1)*t,a=e.twist*t*Math.PI/180,dx=(q[0]-s.c[0])*sc,dy=(q[1]-s.c[1])*sc,ca=Math.cos(a),sa=Math.sin(a);return W(k,[s.c[0]+dx*ca-dy*sa,s.c[1]+dx*sa+dy*ca,z0+e.h*t])}
+      var P=s.F.pts,nP=P.length,m=s.F.closed?nP:nP-1,j;
+      for(j=0;j<m;j++){
+        var q=[pos(P[j],0),pos(P[(j+1)%nP],0),pos(P[(j+1)%nP],1),pos(P[j],1)],nn=V.unit(V.cross(V.sub(q[1],q[0]),V.sub(q[3],q[0]))),cen=polyCentroid3(q),mid=W(k,[s.c[0],s.c[1],z0+e.h/2]);
+        if(V.dot(nn,V.sub(cen,mid))<0)nn=V.mul(nn,-1);
+        out.push({sk:k.id,fid:'p'+s.pi+'.s'+j,kind:'side',poly3:q,holes3:[],anchor3:cen,plane:planeOf(k,cen,nn)});
+      }
+      if(s.F.closed){
+        var holes=sh.filter(function(h){return h!==s&&h.F.closed&&h.F.pts.every(function(q){return inPoly(q,P)})&&Math.abs(polyArea(h.F.pts))<Math.abs(polyArea(P))});
+        [['top',1,n],['bottom',0,V.mul(n,-1)]].forEach(function(t){
+          var poly=P.map(function(q){return pos(q,t[1])}),hs=holes.map(function(h){return h.F.pts.map(function(q){return pos(q,t[1])})}),cen=polyCentroid3(poly);
+          out.push({sk:k.id,fid:'p'+s.pi+'.'+t[0],kind:t[0],poly3:poly,holes3:hs,anchor3:cen,plane:planeOf(k,cen,t[2])});
+        });
+      }
+    });
+  });
+  return out;
+};
+function polyArea(P){var a=0,i,p,q;for(i=0;i<P.length;i++){p=P[i];q=P[(i+1)%P.length];a+=p[0]*q[1]-q[0]*p[1]}return a/2}
+A.planeFromFace=function(ref){
+  if(!ref)return null;var f=ref.poly3?ref:A.faces3().filter(function(x){return x.sk===ref.sk&&x.fid===ref.fid})[0];if(!f)return null;
+  var b=A._planeFromNormal(f.anchor3,f.plane.n,null);
+  /* u along the first edge direction when the face is not horizontal/vertical-ish to keep sketches upright on sides */
+  return {name:'Face '+f.fid,o:f.anchor3.slice(),u:b.u,v:b.v};
+};
+/* ---- foreign reference geometry in the plane coords of sketch id ---- */
+var fc=null;
+A.foreign=function(id){
+  A._ensure();var k=A._find(id);if(!k)return null;
+  var fk=id+'|'+A._ovr()+'|'+barW();if(fc&&fc.k===fk)return fc.v;
+  var res=foreign1(id,k);fc={k:fk,v:res};return res;
+};
+function foreign1(id,k){
+  var out={nodes:[],segs:[],lines:[]},others=S.sk.filter(function(q){return q.id!==id&&q.vis&&(q.paths.length||extOf(q))});
+  if(!others.length&&!(S.free.bars&&S.free.bars.length))return out;
+  var c=curCache(),n=V.cross(k.u,k.v),tol=1e-6;
+  function proj(P){var d=V.sub(P,k.o);return [V.dot(d,k.u),V.dot(d,k.v),V.dot(d,n)]}
+  var pointKey={},cnt=0;
+  function addNode(q,lab){var kk=Math.round(q[0]*100)+','+Math.round(q[1]*100);if(pointKey[kk])return;pointKey[kk]=1;out.nodes.push([q[0],q[1],lab])}
+  var list=[];others.forEach(function(o){(c.per[o.id]||[]).forEach(function(b){list.push(b)})});
+  if(S.free.bars&&S.free.bars.length&&c.bars){c.bars.forEach(function(b){if(b.free)list.push(b)})}
+  list.slice(0,3000).forEach(function(b){
+    var P=c.nodes[b.a],Q=c.nodes[b.b],p=proj(P),q=proj(Q),d1=p[2],d2=q[2];
+    var L=hyp(q[0]-p[0],q[1]-p[1]);
+    addNode(p,'Endpoint (3D)');addNode(q,'Endpoint (3D)');
+    if(L>1e-3)out.segs.push({p:[p[0],p[1]],q:[q[0],q[1]],b:0,label:'On other sketch'});
+    if((d1>tol&&d2<-tol)||(d1<-tol&&d2>tol)){var t=d1/(d1-d2);addNode([p[0]+(q[0]-p[0])*t,p[1]+(q[1]-p[1])*t],'Crossing (3D)')}
+  });
+  /* lines where the other planes cut this plane */
+  others.forEach(function(o){
+    if(!o.paths.length)return;var no=V.cross(o.u,o.v),d=V.cross(n,no),dl=V.len(d);if(dl<1e-6)return;d=V.mul(d,1/dl);
+    /* point on both planes: solve n.x=n.o_k, no.x=no.o_o using the standard formula */
+    var h1=V.dot(n,k.o),h2=V.dot(no,o.o),nn=V.dot(n,no),den=1-nn*nn,c1=(h1-h2*nn)/den,c2=(h2-h1*nn)/den,P=V.add(V.mul(n,c1),V.mul(no,c2)),pp=proj(P);
+    var dd=[V.dot(d,k.u),V.dot(d,k.v)];out.lines.push({P:[pp[0],pp[1]],u:[dd[0],dd[1]],label:'Plane of '+o.name});
+  });
+  return out;
+}
+/* ---- push to B3M ---- */
+function key3(m,b){var p=m.nodes[b.a],q=m.nodes[b.b],f=function(v){return Math.round(v*100)},A1=f(p[0])+','+f(p[1])+','+f(p[2]),B1=f(q[0])+','+f(q[1])+','+f(q[2]);return A1<B1?A1+'|'+B1:B1+'|'+A1}
+function captureFree(){
+  if(!window.B3M||!lastDerived)return;
+  var cur=B3M.get(),dk={};lastDerived.bars.forEach(function(b){dk[key3(lastDerived,b)]=1});
+  var idx={},nodes=[],bars=[];
+  function nid(p){var kk=p.map(function(v){return Math.round(v*100)}).join(',');if(idx[kk]!==undefined)return idx[kk];idx[kk]=nodes.length;nodes.push(p.slice());return idx[kk]}
+  cur.bars.forEach(function(b){if(dk[key3(cur,b)])return;bars.push({a:nid(cur.nodes[b.a]),b:nid(cur.nodes[b.b]),role:b.role||'Bar',up:b.up||null})});
+  S.free={nodes:nodes,bars:bars};
+}
+A._goLive=function(){
+  if(!window.B3M)return;
+  /* what is in B3M now is either an AJ product (ignore) or hand-drawn bars (keep as free) */
+  try{
+    if(B3M.isEmpty())return;
+    var cur=B3M.get(),last=window.AJ&&AJ.J&&AJ.J.last;
+    if(last&&AJ.canon&&AJ.canon(cur)===last)return;
+    lastDerived={nodes:[],bars:[]};captureFree();lastDerived=null;
+  }catch(e){}
+};
+A._push=function(){
+  if(!S.live||!window.B3M||typeof B3M.load!=='function')return false;
+  var c=curCache(),m=clone(c.model);
+  try{var cam=B3M.get().cam;if(cam)m.cam=cam}catch(e){}
+  lastDerived=clone(c.model);
+  pushing++;try{B3M.load(JSON.stringify(m))}finally{pushing--}
+  A._emit('model');return true;
+};
+A._pushEmpty=function(){
+  if(!window.B3M||typeof B3M.load!=='function')return;
+  try{var m=B3M.get();m.nodes=[];m.bars=[];m.plates=[];pushing++;try{B3M.load(JSON.stringify(m))}finally{pushing--}}catch(e){}
+};
+A._schedulePush=function(){if(!S.live)return;clearTimeout(pushT);pushT=setTimeout(function(){try{A._push()}catch(e){if(window.console)console.error('sc3 push',e)}},150)};
+A._onB3M=function(){
+  if(pushing||!S.live||!lastDerived)return;
+  try{captureFree();A._fire('free')}catch(e){}
+};
+A.getFree=function(){return clone(S.free)};
+A.setFree=function(f){
+  if(!f||!f.bars||!f.nodes||!f.bars.length)S.free={nodes:[],bars:[]};
+  else{S.free={nodes:f.nodes.map(function(q){return [+q[0],+q[1],+q[2]]}),bars:f.bars.filter(function(b){return b.a>=0&&b.b>=0&&b.a<f.nodes.length&&b.b<f.nodes.length&&b.a!==b.b}).map(function(b){return {a:b.a,b:b.b,role:b.role||'Bar',up:b.up||null}})};
+    if(S.free.bars.length&&!S.live){S.live=true}}
+  A._fire('free');return true;
+};
+A._pushing=function(){return pushing};
+})();
+
+/* TASK-AP persist: storage with the project, hooks into the Draw editor / project save / B3M / snap engine. SC3.init() is called by splice_ap.py. */
+(function(){
+var A=SC3,S=A._S,KEY='pm_sc3_v1',saveT=null,lastSer='',inited=false,undoing=0;
+function $$(i){return document.getElementById(i)}
+function nontrivial(){
+  if(!S.sk.length)return false;
+  if(S.live||S.sk.length>1||(S.free.bars&&S.free.bars.length))return true;
+  var k=S.sk[0];return !!(k.ext&&!k.ext.flat)||k.o.some(function(x){return x!==0})||k.u.join()!=='1,0,0'||k.v.join()!=='0,1,0';
+}
+A.nontrivial=nontrivial;A._persist=function(){return persist()};
+function ser(){return JSON.stringify(A.get())}
+function ensureHidden(){var fs=$$('fs');if(!fs)return null;var h=$$('f_sc3');if(!h){h=document.createElement('input');h.type='hidden';h.id='f_sc3';fs.appendChild(h)}return h}
+function persist(){
+  try{
+    if(!nontrivial()){localStorage.removeItem(KEY);var h0=$$('f_sc3');if(h0)h0.value='';lastSer='';return}
+    var s=ser();lastSer=s;localStorage.setItem(KEY,s);var h=ensureHidden();if(h)h.value=s;
+  }catch(e){if(window.console)console.error('sc3 persist',e&&e.message)}
+}
+function schedPersist(){clearTimeout(saveT);saveT=setTimeout(persist,250)}
+function multi(){return S.sk.length>1||(S.free.bars&&S.free.bars.length)>0||S.sk.some(function(k){return k.ext&&!k.ext.flat})}
+A._after=function(kind){
+  try{if(typeof AH!=='undefined')AH.skipSig=multi()?'sc3:'+A._ovr():''}catch(e){}
+  if(kind!=='cam')A._schedulePush();
+  schedPersist();
+};
+function restoreFrom(str){
+  try{var o=JSON.parse(str);if(o&&o.sketches&&o.sketches.length){A.set(o,{silent:true});lastSer=str;return true}}catch(e){}
+  return false;
+}
+A.init=function(){
+  if(inited)return;inited=true;
+  /* edits made with the 2D editor */
+  if(typeof edChanged==='function'){var _ec=edChanged;edChanged=function(){var r=_ec.apply(this,arguments);try{A._tick()}catch(e){}return r}}
+  /* first entry into Draw: a stored scene wins over the old single-sketch storage (which is still written for the active sketch) */
+  if(typeof edLoad==='function'){var _el=edLoad;edLoad=function(){
+    var raw=null;try{raw=localStorage.getItem(KEY)}catch(e){}
+    if(raw&&restoreFrom(raw))return true;
+    return _el.apply(this,arguments)}}
+  if(typeof N!=='undefined'){
+    if(N.collect){var _nc=N.collect;N.collect=function(){try{if(nontrivial()){var h=ensureHidden();if(h)h.value=ser()}else{var h2=$$('f_sc3');if(h2)h2.value=''}}catch(e){}return _nc.apply(this,arguments)}}
+    if(N.restore){var _nr=N.restore;N.restore=function(o){
+      var r=_nr.apply(this,arguments);
+      try{var v=o&&o.v&&o.v.f_sc3;if(v&&!undoing&&v!==ser())restoreFrom(v)}catch(e){}
+      return r}}
+    if(N.undo){var _nu=N.undo;N.undo=function(){undoing++;try{return _nu.apply(this,arguments)}finally{undoing--}}}
+    if(N.reset){var _rs=N.reset;N.reset=function(){var r=_rs.apply(this,arguments);try{localStorage.removeItem(KEY);A._reset();var h=$$('f_sc3');if(h)h.value='';lastSer=''}catch(e){}return r}}
+  }
+  var b3h=false;function hookB3(){if(b3h||!window.B3M||!B3M.onChange)return;b3h=true;B3M.onChange(function(){A._onB3M()})}hookB3();
+  /* snapping to the other sketches (hook in src/ah_snap.js) */
+  if(typeof SK!=='undefined'&&SK.extraTargets)SK.extraTargets.push(function(){
+    if(!multi()||!S.active)return null;return A.foreign(S.active)});
+  setInterval(function(){try{hookB3();A._tick()}catch(e){}},400);
+};
+})();
+
+
+try{SC3.init()}catch(e){console.error('ap init',e)}
+/* ===== TASK-AP END ===== */
 /* ===== TASK-AK BEGIN: 3D builder (draw bars in 3D, Canvas 2D) ===== */
 /* ===== TASK-AK: 3D builder - model, maths, faces, inference, camera (pure: no DOM, testable in node via vm) =====
    Model (mm, z up): {v:1,nodes:[[x,y,z]],bars:[{a,b,role,up}],plates:[],grp:[],cam:{yaw,pitch,dist,t,ortho}}
@@ -18274,6 +18892,1361 @@ function aaB3d(){
 })();
 
 /* ===== TASK-AK END ===== */
+/* ===== TASK-AQ BEGIN: unified sketch editor [Plan | 3D] ===== */
+/* TASK-AQ view maths (pure, no DOM): camera, projection, plane homography (CSS matrix3d), picking, orbit / pan / zoom, look-at-plane.
+   Camera = {yaw,pitch,dist,t:[x,y,z],ortho} (degrees, mm, z up) - the same shape as the old 3D builder camera, so saved cameras stay valid.
+   Plane  = {o:[x,y,z], u:[..], v:[..], n:[..]} (u x v = n). Plane coords (a,b) in mm: p = o + a u + b v. */
+var AQV=(function(){
+var D2R=Math.PI/180,FOV=40;
+function sub(a,b){return [a[0]-b[0],a[1]-b[1],a[2]-b[2]]}
+function add(a,b){return [a[0]+b[0],a[1]+b[1],a[2]+b[2]]}
+function mul(a,k){return [a[0]*k,a[1]*k,a[2]*k]}
+function dot(a,b){return a[0]*b[0]+a[1]*b[1]+a[2]*b[2]}
+function cross(a,b){return [a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]]}
+function len(a){return Math.sqrt(dot(a,a))}
+function unit(a){var l=len(a);return l>1e-12?mul(a,1/l):[0,0,0]}
+function clamp(x,a,b){return x<a?a:x>b?b:x}
+function defCam(){return {yaw:-45,pitch:28,dist:2600,t:[0,0,250],ortho:false}}
+function camVec(c){var y=c.yaw*D2R,p=c.pitch*D2R,cp=Math.cos(p);return [Math.cos(y)*cp,Math.sin(y)*cp,Math.sin(p)]}
+/* V: project(p)->{x,y,z,ok}, ray(sx,sy)->{o,d}, seg(a,b) clipped, scale (px per mm at target) */
+function view(c,W,H){
+  var cp=clamp(c.pitch,-89.6,89.6),cc={yaw:c.yaw,pitch:cp,dist:Math.max(1,c.dist),t:c.t.slice(),ortho:!!c.ortho};
+  var dir=camVec(cc),eye=add(cc.t,mul(dir,cc.dist)),f=unit(sub(cc.t,eye)),r=unit(cross(f,[0,0,1])),u=cross(r,f);
+  var fpx=(H/2)/Math.tan(FOV*D2R/2),sc=fpx/cc.dist,near=cc.dist*0.02,V={c:cc,W:W,H:H,eye:eye,f:f,r:r,u:u,fpx:fpx,scale:sc,ortho:cc.ortho,near:near};
+  V.project=function(p){var d=sub(p,eye),x=dot(d,r),y=dot(d,u),z=dot(d,f);
+    if(cc.ortho)return {x:W/2+sc*x,y:H/2-sc*y,z:z,ok:true};
+    if(z<near)return {x:W/2+fpx*x/near,y:H/2-fpx*y/near,z:z,ok:false};
+    return {x:W/2+fpx*x/z,y:H/2-fpx*y/z,z:z,ok:true}};
+  V.ray=function(sx,sy){var a=sx-W/2,b=-(sy-H/2);
+    if(cc.ortho)return {o:add(eye,add(mul(r,a/sc),mul(u,b/sc))),d:f};
+    return {o:eye,d:unit(add(f,add(mul(r,a/fpx),mul(u,b/fpx))))}};
+  V.seg=function(a,b){var pa=V.project(a),pb=V.project(b);
+    if(cc.ortho||pa.ok&&pb.ok)return [pa.x,pa.y,pb.x,pb.y];
+    if(!pa.ok&&!pb.ok)return null;
+    var t=(near-pa.z)/(pb.z-pa.z),q=add(a,mul(sub(b,a),t)),pq=V.project(q);
+    return pa.ok?[pa.x,pa.y,pq.x,pq.y]:[pq.x,pq.y,pb.x,pb.y]};
+  V.depthScale=function(p){var z=dot(sub(p,eye),f);return cc.ortho?sc:fpx/Math.max(z,near)};
+  return V;
+}
+/* ---- planes ---- */
+function planeOf(o,u,v){u=unit(u);v=unit(v);return {o:o.slice(),u:u,v:v,n:unit(cross(u,v))}}
+function toWorld(pl,a,b){return [pl.o[0]+a*pl.u[0]+b*pl.v[0],pl.o[1]+a*pl.u[1]+b*pl.v[1],pl.o[2]+a*pl.u[2]+b*pl.v[2]]}
+function toPlane(pl,p){var d=sub(p,pl.o);return [dot(d,pl.u),dot(d,pl.v)]}
+function distPlane(pl,p){return dot(sub(p,pl.o),pl.n)}
+/* ray / plane: returns {t,p,ab} or null (parallel or behind) */
+function rayPlane(ray,pl){var dn=dot(ray.d,pl.n);if(Math.abs(dn)<1e-9)return null;var t=dot(sub(pl.o,ray.o),pl.n)/dn;if(t<0)return null;var p=add(ray.o,mul(ray.d,t));return {t:t,p:p,ab:pl.u?toPlane(pl,p):null}}
+/* ---- 3x3 matrices, row major [a,b,c,d,e,f,g,h,i] ---- */
+function mm3(A,B){var o=[],i,j,k;for(i=0;i<3;i++)for(j=0;j<3;j++){var s=0;for(k=0;k<3;k++)s+=A[i*3+k]*B[k*3+j];o.push(s)}return o}
+function inv3(M){var a=M[0],b=M[1],c=M[2],d=M[3],e=M[4],f=M[5],g=M[6],h=M[7],i=M[8],A=e*i-f*h,B=-(d*i-f*g),C=d*h-e*g,det=a*A+b*B+c*C;if(Math.abs(det)<1e-300)return null;
+  return [A/det,-(b*i-c*h)/det,(b*f-c*e)/det,B/det,(a*i-c*g)/det,-(a*f-c*d)/det,C/det,-(a*h-b*g)/det,(a*e-b*d)/det]}
+function app3(M,x,y){var X=M[0]*x+M[1]*y+M[2],Y=M[3]*x+M[4]*y+M[5],Wt=M[6]*x+M[7]*y+M[8];return [X/Wt,Y/Wt]}
+/* plane coords (a,b) -> screen px */
+function planeToScreenM(V,pl){
+  var d0=sub(pl.o,V.eye),ur=dot(pl.u,V.r),vr=dot(pl.v,V.r),or=dot(d0,V.r),uu=dot(pl.u,V.u),vu=dot(pl.v,V.u),ou=dot(d0,V.u),uf=dot(pl.u,V.f),vf=dot(pl.v,V.f),of=dot(d0,V.f),W=V.W/2,H=V.H/2;
+  if(V.ortho){var s=V.scale;return [W*0+s*ur,s*vr,W+s*or,-s*uu,-s*vu,H-s*ou,0,0,1]}
+  var F=V.fpx;return [W*uf+F*ur,W*vf+F*vr,W*of+F*or,H*uf-F*uu,H*vf-F*vu,H*of-F*ou,uf,vf,of]}
+/* rect = {cx,cy,s,w,h}: virtual px (like the 2D editor: x right, y down, s px per mm, centre cx,cy mm) -> plane mm */
+function rectToPlaneM(R){var k=1/R.s;return [k,0,R.cx-R.w/2*k,0,-k,R.cy+R.h/2*k,0,0,1]}
+function virtToScreenM(V,pl,R){return mm3(planeToScreenM(V,pl),rectToPlaneM(R))}
+function screenToVirt(M,sx,sy){var I=inv3(M);return I?app3(I,sx,sy):null}
+function css3d(M){var n=M[8]||1;var m=M.map(function(x){return x/n});return 'matrix3d('+[m[0],m[3],0,m[6],m[1],m[4],0,m[7],0,0,1,0,m[2],m[5],0,m[8]].map(function(x){return +x.toPrecision(12)}).join(',')+')'}
+/* is every corner of the rect in front of the camera (w>0)? */
+function rectVisible(V,pl,R){var ok=true;[[0,0],[R.w,0],[R.w,R.h],[0,R.h]].forEach(function(q){var a=R.cx+(q[0]-R.w/2)/R.s,b=R.cy-(q[1]-R.h/2)/R.s;if(V.project(toWorld(pl,a,b)).z<V.near*1.5)ok=false});return ok}
+/* choose the virtual rect (window on the plane) for the current camera: centred where the screen centre looks at the plane, sized to cover what is visible */
+function rectFor(V,pl,o){
+  o=o||{};var maxPx=o.maxPx||1700,q=rayPlane(V.ray(V.W/2,V.H/2),pl),c=V.c,tp,ab,R,s;
+  var dd=c.dist;
+  if(q&&(V.ortho||len(sub(q.p,c.t))<dd*2))ab=q.ab;else{tp=sub(c.t,mul(pl.n,distPlane(pl,c.t)));ab=toPlane(pl,add(tp,[0,0,0]))}
+  var wp=toWorld(pl,ab[0],ab[1]);
+  if(V.ortho){s=V.scale;R=Math.max(V.W,V.H)*.75/s}else{
+    s=V.depthScale(wp);R=.55*Math.max(V.project(wp).z,dd*.2);
+    var qn=rayPlane(V.ray(V.W/2,V.H*.97),pl);if(qn&&len(sub(qn.p,V.eye))<dd*6){s=Math.min(Math.max(s,V.depthScale(qn.p)),s*4)}}
+  s=Math.max(s,1e-4);var px=Math.ceil(2*R*s);
+  if(px>maxPx){var k=maxPx/px;s*=k;px=maxPx}
+  px=Math.max(px,64);
+  var rc={cx:ab[0],cy:ab[1],s:s,w:px,h:px};
+  /* shrink until fully in front of the camera */
+  var tries=0;while(!V.ortho&&!rectVisible(V,pl,rc)&&tries++<12){rc.w=rc.h=Math.max(64,Math.round(rc.w*.75))}
+  return rc;
+}
+/* ---- camera moves ---- */
+function orbit(c,dx,dy,k){k=k||.4;var o=JSON.parse(JSON.stringify(c));o.yaw=((c.yaw-dx*k+540)%360)-180;o.pitch=clamp(c.pitch+dy*k,-89.6,89.6);return o}
+function twistOrbit(c,dyaw,dpitch){var o=JSON.parse(JSON.stringify(c));o.yaw=((c.yaw+dyaw+540)%360)-180;o.pitch=clamp(c.pitch+dpitch,-89.6,89.6);return o}
+function pan(c,V,dx,dy){var o=JSON.parse(JSON.stringify(c)),k=V.ortho?1/V.scale:c.dist/V.fpx;o.t=add(c.t,add(mul(V.r,-dx*k),mul(V.u,dy*k)));return o}
+function zoom(c,f,V,sx,sy){ /* f>1 zooms in; keeps the point under (sx,sy) fixed on the target plane when given */
+  var o=JSON.parse(JSON.stringify(c)),nd=clamp(c.dist/f,20,200000);
+  if(V&&sx!=null){var q0=rayPlane(V.ray(sx,sy),{o:c.t,n:V.f,u:V.r,v:V.u});o.dist=nd;var V2=view(o,V.W,V.H),q1=rayPlane(V2.ray(sx,sy),{o:o.t,n:V2.f,u:V2.r,v:V2.u});if(q0&&q1)o.t=add(o.t,sub(q0.p,q1.p))}
+  else o.dist=nd;return o}
+/* angle between the viewing direction and the plane in degrees: 90 = looking square on, 0 = edge on */
+function angleToPlane(c,pl){var d=camVec(c);return Math.asin(clamp(Math.abs(dot(d,pl.n)),0,1))/D2R}
+/* camera that looks square onto the plane (from the side the camera is already on), keeping the target on the plane */
+function lookAt(c,pl,o){
+  o=o||{};var cur=camVec(c),s=dot(cur,pl.n)<0?-1:1,d=mul(pl.n,s),k=JSON.parse(JSON.stringify(c)),yaw,pitch;
+  if(Math.abs(d[2])>0.9999){yaw=Math.atan2(-pl.u[0]*s,pl.u[1]*s)/D2R;if(s<0)yaw=Math.atan2(-pl.u[0],pl.u[1])/D2R;pitch=d[2]>0?89.6:-89.6}
+  else{yaw=Math.atan2(d[1],d[0])/D2R;pitch=clamp(Math.asin(d[2])/D2R,-89.6,89.6)}
+  k.yaw=yaw;k.pitch=pitch;
+  if(o.centre){k.t=o.centre.slice()}else{var t=sub(c.t,mul(pl.n,distPlane(pl,c.t)));k.t=t}
+  if(o.dist)k.dist=o.dist;
+  return k}
+function lerpCam(a,b,t){var o=JSON.parse(JSON.stringify(b));var dy=((b.yaw-a.yaw+540)%360)-180;o.yaw=a.yaw+dy*t;o.pitch=a.pitch+(b.pitch-a.pitch)*t;o.dist=a.dist+(b.dist-a.dist)*t;o.t=[0,1,2].map(function(i){return a.t[i]+(b.t[i]-a.t[i])*t});o.ortho=t>=1?b.ortho:a.ortho;return o}
+/* bounding fit of a list of 3D points */
+function fitCam(c,pts,W,H){
+  c=JSON.parse(JSON.stringify(c));if(!pts.length)pts=[[-500,-500,0],[500,500,0],[0,0,500]];
+  var lo=[1e18,1e18,1e18],hi=[-1e18,-1e18,-1e18];pts.forEach(function(p){for(var k=0;k<3;k++){lo[k]=Math.min(lo[k],p[k]);hi[k]=Math.max(hi[k],p[k])}});
+  c.t=[(lo[0]+hi[0])/2,(lo[1]+hi[1])/2,(lo[2]+hi[2])/2];
+  var V=view(Object.assign({},c,{dist:1000}),W,H),ex=0,ey=0,ez=0;
+  pts.forEach(function(p){var d=sub(p,c.t);ex=Math.max(ex,Math.abs(dot(d,V.r)));ey=Math.max(ey,Math.abs(dot(d,V.u)));ez=Math.max(ez,Math.abs(dot(d,V.f)))});
+  var tn=Math.tan(FOV*D2R/2),need=Math.max(ey/tn,ex/(tn*W/H))*1.2;if(!c.ortho)need+=ez;c.dist=Math.max(need,150);return c}
+/* nearest approach between a ray and an infinite line (o2,d2): parameter along the line */
+function rayLine(ray,o2,d2){var w=sub(ray.o,o2),a=dot(ray.d,ray.d),b=dot(ray.d,d2),c=dot(d2,d2),d=dot(ray.d,w),e=dot(d2,w),den=a*c-b*b;if(Math.abs(den)<1e-9)return null;var s=(a*e-b*d)/den;return s}
+function inPoly(pt,poly){var c=false;for(var i=0,j=poly.length-1;i<poly.length;j=i++){var a=poly[i],b=poly[j];if((a[1]>pt[1])!==(b[1]>pt[1])&&pt[0]<(b[0]-a[0])*(pt[1]-a[1])/(b[1]-a[1])+a[0])c=!c}return c}
+function segDist(px,py,x1,y1,x2,y2){var dx=x2-x1,dy=y2-y1,L=dx*dx+dy*dy,t=L>0?clamp(((px-x1)*dx+(py-y1)*dy)/L,0,1):0;return Math.hypot(px-(x1+dx*t),py-(y1+dy*t))}
+return {D2R:D2R,FOV:FOV,sub:sub,add:add,mul:mul,dot:dot,cross:cross,len:len,unit:unit,clamp:clamp,defCam:defCam,camVec:camVec,view:view,planeOf:planeOf,toWorld:toWorld,toPlane:toPlane,distPlane:distPlane,rayPlane:rayPlane,
+  mm3:mm3,inv3:inv3,app3:app3,planeToScreenM:planeToScreenM,rectToPlaneM:rectToPlaneM,virtToScreenM:virtToScreenM,screenToVirt:screenToVirt,css3d:css3d,rectFor:rectFor,rectVisible:rectVisible,
+  orbit:orbit,twistOrbit:twistOrbit,pan:pan,zoom:zoom,angleToPlane:angleToPlane,lookAt:lookAt,lerpCam:lerpCam,fitCam:fitCam,rayLine:rayLine,inPoly:inPoly,segDist:segDist};
+})();
+if(typeof window!=='undefined')window.AQV=AQV;
+
+/* TASK-AQ ui 1: unified Sketch editor. [Plan | 3D] switch; in 3D the ACTIVE sketch's own 2D editor (the #ev svg with every tool) is hosted on its plane with a CSS matrix3d
+   homography; pointer positions are mapped back through the inverse homography (ED.evMap / ED.vsz hooks in evPos / edSize). Other sketches and solids are drawn on a canvas underneath.
+   Needs window.SC3 (agent P). Everything is a no-op without it. */
+var AQ=window.AQ=window.AQ||{};
+(function(){
+var A=AQV,Q=AQ.Q={on:false,cam:A.defCam(),tool:null,P:{},V:null,M:null,Mi:null,R:null,sc:null,act:null,faces:[],outl:{},snap:[],sel:null,hover:null,anim:null,log:[],rlog:[],started:false,mode:null,tip:null,lock:null,copy:false,planeV:null,ctx:null};
+function $q(id){return document.getElementById(id)}
+function esc(t){return String(t).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function cssv(n,d){var v=getComputedStyle(document.documentElement).getPropertyValue(n).trim();return v||d}
+function dark(){try{return darkNow()}catch(e){return false}}
+function say(t){try{msg(t)}catch(e){}}
+AQ.cssv=cssv;
+/* ------------------------------------------------------------------ CSS */
+var CSS='\
+#s-mode button,#s-stay button,#s-mode .seg button{min-height:44px!important;height:auto}\
+#edcard.aq{display:flex;flex-direction:column;gap:4px;position:relative;min-width:0}\
+#q-head{display:flex;gap:6px;align-items:center;flex-wrap:nowrap}@media(max-width:350px){#q-pull span{display:none}#q-plane{max-width:96px}}\
+.q-seg{display:inline-flex;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--card);flex:0 0 auto}\
+.q-seg button{min-height:44px;min-width:42px;padding:0 10px;border:0;background:transparent;color:var(--ink);font:600 14px/1 system-ui,-apple-system,sans-serif;cursor:pointer}\
+.q-seg button.on{background:var(--acc);color:var(--accfg)}\
+.q-b{min-height:44px;min-width:44px;padding:0 10px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);font:600 14px/1 system-ui,-apple-system,sans-serif;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap}\
+.q-b.pri{background:var(--acc);border-color:var(--acc);color:var(--accfg)}\
+.q-b.on{border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}\
+.q-b:disabled{opacity:.4}\
+.q-b svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}\
+#q-undo,#q-redo{min-width:40px;width:40px;padding:0}#q-head{gap:5px}@media(max-width:430px){#q-plane i{display:none}}\
+#q-plane{flex:1 1 60px;min-width:56px;padding:0 8px;justify-content:flex-start;overflow:hidden;text-overflow:ellipsis}\
+#q-plane span{overflow:hidden;text-overflow:ellipsis}\
+#q-plane i{width:10px;height:10px;border-radius:50%;background:var(--acc);flex:0 0 auto}\
+#edcard.aq #tbarw{display:flex;flex-direction:column;gap:4px;position:relative;z-index:36;background:var(--bg)}\
+#edcard.aq .edchips{display:contents}#edcard.aq #edsz{flex:0 0 auto;min-height:40px;padding:0 12px}\
+#q-strip{display:grid;grid-auto-flow:column;grid-auto-columns:max-content;grid-template-rows:40px;gap:6px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;-webkit-overflow-scrolling:touch;padding:1px 0;justify-content:start}\
+#q-strip::-webkit-scrollbar{display:none}\
+#q-strip .selbar,#q-strip .edact,#q-strip .edchips{display:contents}\
+#q-strip .selseg{display:flex;flex:0 0 auto}#q-strip .selseg button{flex:0 0 auto}\
+#q-strip .mini,#q-strip .selseg button,#q-strip select.mini{min-height:40px;white-space:nowrap}\
+#q-strip .mini.big{min-height:40px}\
+#edcard.aq #ehint{font-size:12px;line-height:1.3;max-height:1.3em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin:0;padding:0 2px}\
+#edcard.aq #a-undo,#edcard.aq #a-redo{min-height:44px}\
+#edcard.aq #ahvcb,#edcard.aq #q3vcb{position:absolute;left:0;right:0;bottom:100%;z-index:12;margin:0 0 4px}\
+#edcard.aq #ahpanel{position:absolute;left:0;right:0;bottom:100%;z-index:11;max-height:46%;overflow:auto;margin:0 0 4px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:6px 8px}\
+#edcard.aq #ahpanel:empty{display:none}\
+#edcard.aq:has(#ahvcb:not([style*="none"])) #ahpanel{bottom:calc(100% + 58px);max-height:40vh}#edcard.aq.ql:has(#ahvcb:not([style*="none"])) #ahpanel{bottom:58px}\
+#edcard.aq #edwrap{flex:1 1 auto;order:3;height:auto;min-height:200px;touch-action:none}\
+#edcard.aq #q-head{order:1}#edcard.aq #tbar{order:2}#edcard.aq #tbarw{order:4}\
+#edcard.aq #tbar{display:flex;flex-direction:column;gap:4px;padding:0;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;position:relative;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}\
+#edcard.aq #tbar::-webkit-scrollbar{display:none}\
+#edcard.aq #tbar .tbrow{display:flex;flex-wrap:nowrap;gap:5px;width:max-content;min-width:100%;padding:0}\
+#edcard.aq #tbar .tbrow .tb{flex:0 0 56px;min-width:56px;height:44px;min-height:44px;padding:2px 0}#edcard.aq.q3on #tbar .tb[data-t="pan"]{display:none}\
+#edcard.aq #tbar .tbrow .tb span{font-size:11px}\
+#edcard.aq #tbar .tbrow.q3r{display:none}#edcard.aq.q3on #tbar .tbrow.q3r{display:flex}\
+#edcard.aq #tbar .tb.q3t.on{background:var(--acc);color:var(--accfg);border-color:var(--acc)}\
+.q-fade{position:relative}\
+.q-fade:after{content:"";position:absolute;right:0;top:0;bottom:0;width:26px;background:linear-gradient(90deg,transparent,var(--bg));pointer-events:none;opacity:0;transition:opacity .15s}\
+.q-fade.mr:after{opacity:1}\
+@media(min-width:900px){#edcard.aq{display:grid;grid-template-columns:228px minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;grid-template-areas:"hd hd" "tl cv" "st st";column-gap:8px;row-gap:6px}\
+ #edcard.aq #q-head{grid-area:hd}#edcard.aq #tbar{grid-area:tl;overflow-x:hidden;overflow-y:auto;min-height:0;gap:6px;padding-right:2px}#edcard.aq #edwrap{grid-area:cv;min-height:0;height:100%}#edcard.aq #tbarw{grid-area:st}\
+ #edcard.aq #tbar .tbrow{display:grid;grid-template-columns:repeat(4,1fr);width:auto;gap:4px}#edcard.aq #tbar .tbrow .tb{flex:none;min-width:0;width:auto;height:42px}\
+ #edcard.aq #tbar .tbrow.q3r{display:none}#edcard.aq.q3on #tbar .tbrow.q3r{display:grid}#edcard.aq.q3on #tbar .tb[data-t="pan"]{display:none}\
+ .q-fade:after{display:none}#q-strip{grid-template-rows:repeat(2,40px);scrollbar-width:thin;padding-bottom:3px}#q-strip::-webkit-scrollbar{display:block;height:6px}}\
+#edcard.aq{height:var(--aqh,auto)}\
+@media(max-width:699px){#app.aqon[data-mode="draw"][data-step="2"] .sk{display:block}}\
+@media (max-height:500px) and (min-width:640px) and (orientation:landscape){#edcard.aq.ql{display:grid!important;grid-template-columns:268px minmax(0,1fr)!important;grid-template-rows:minmax(0,1fr)!important;grid-template-areas:none!important;align-items:stretch!important;column-gap:8px;height:var(--aqh)!important;position:relative}\
+#q-left{grid-column:1;grid-row:1;display:flex;flex-direction:column;gap:6px;overflow-y:auto;overflow-x:hidden;min-height:0;padding-right:2px;-webkit-overflow-scrolling:touch}\
+#edcard.aq.ql #edwrap{grid-column:2!important;grid-row:1!important;height:100%!important;min-height:0!important;order:0}\
+#edcard.aq.ql #q-head{order:0;flex-wrap:wrap}#edcard.aq.ql #q-head .q-seg{flex:0 0 auto}#edcard.aq.ql #q-head,#edcard.aq.ql #tbar,#edcard.aq.ql #tbarw{flex:0 0 auto!important;height:auto!important}#edcard.aq.ql #q-plane{flex:1 1 100px;min-width:0}\
+#edcard.aq.ql #tbar{display:flex;flex-direction:column;overflow:visible;max-height:none;padding:0;gap:4px;mask:none;-webkit-mask:none}\
+#edcard.aq.ql #tbar .tbrow{display:grid;grid-template-columns:repeat(4,1fr);width:auto;min-width:0;overflow:visible;gap:4px}#edcard.aq.ql #tbar .tbrow .tb{flex:none;min-width:0;width:auto;height:44px}#edcard.aq.ql #tbar .tbrow.q3r{display:none}#edcard.aq.ql.q3on #tbar .tbrow.q3r{display:grid}\
+#edcard.aq.ql #tbarw{position:static;z-index:auto;background:transparent;max-height:none!important;overflow:visible!important;grid-area:auto!important}\
+#edcard.aq.ql #q-strip{display:flex;flex-wrap:wrap;overflow:visible;gap:4px}#edcard.aq.ql #q-strip .selseg{flex:0 0 auto}\
+#edcard.aq.ql #ahvcb,#edcard.aq.ql #q3vcb,#edcard.aq.ql #ahpanel{position:absolute;left:276px;right:0;bottom:0;margin:0}\
+#edcard.aq.ql .q-sheet,#edcard.aq.ql #drw.qs{left:276px;right:0;max-height:78%}\
+#edcard.aq.ql #drw.qs{padding-bottom:8px}\
+#app.aqon[data-mode="draw"][data-step="2"] #crumb,#app.aqon[data-mode="draw"][data-step="2"] #stp{display:none}}\
+@media (max-height:500px) and (max-width:720px) and (orientation:landscape){#edcard.aq.ql{grid-template-columns:232px minmax(0,1fr)!important}#edcard.aq.ql #ahvcb,#edcard.aq.ql #q3vcb,#edcard.aq.ql #ahpanel,#edcard.aq.ql .q-sheet,#edcard.aq.ql #drw.qs{left:240px}}\
+@media(max-width:699px) and (max-height:700px){#app.aqon[data-mode="draw"][data-step="2"] #crumb,#edcard.aq #ehint{display:none}}\
+@media(max-width:699px){#app.aqon[data-mode="draw"][data-step="2"] #pane{overflow-x:hidden;overflow-y:auto}\
+ #app.aqon[data-mode="draw"][data-step="2"] .skh{padding-top:4px}}\
+#edcard.aq .zb{z-index:6}\
+#q-look{display:none}#edcard.aq #aj-btn{display:none!important}#edwrap.q3 #q-look{display:inline-flex}#q-look svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8}\
+#q3cv,#q3ov{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;display:none}\
+#edwrap.q3 #q3cv{display:block;z-index:0}#edwrap.q3 #q3ov{display:block;z-index:3}\
+#q3st{position:absolute;left:0;top:0;width:100%;height:100%;display:none;touch-action:none;z-index:1}\
+#edwrap.q3 #q3st{display:block}\
+#edwrap.q3 #ev{position:absolute;left:0;top:0;max-width:none;transform-origin:0 0;z-index:2;cursor:crosshair;backface-visibility:visible}\
+#edwrap.q3 #ev.q3off{pointer-events:none}\
+#edwrap.q3 .gr{opacity:.4}\
+#edwrap.q3 #edco{z-index:4}\
+#edwrap.q3 #ahlp{display:none!important}\
+.q-sheet{position:absolute;left:0;right:0;bottom:0;z-index:40;max-height:68%;overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:16px 16px 0 0;box-shadow:0 -8px 24px rgba(0,0,0,.22);padding:10px 12px 12px;display:none;-webkit-overflow-scrolling:touch}\
+.q-sheet.open{display:block}@media(min-width:900px){.q-sheet{left:236px}}\
+.q-sheet h3{margin:0 0 8px;font-size:15px;display:flex;align-items:center;justify-content:space-between;gap:8px}\
+.q-sheet .row{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:6px 0}\
+.q-sheet label.f{display:flex;flex-direction:column;gap:2px;font-size:12px;color:var(--mut);flex:1 1 70px;min-width:66px}\
+.q-sheet label.f input,.q-sheet label.f select{min-height:44px;font-size:16px;padding:0 8px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);width:100%;box-sizing:border-box}\
+.q-sk{display:flex;align-items:center;gap:4px;border:1px solid var(--line);border-radius:12px;padding:2px 4px;margin:4px 0;background:var(--bg)}\
+.q-sk.act{border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}\
+.q-sk .nm{flex:1 1 auto;min-height:44px;border:0;background:transparent;color:var(--ink);text-align:left;font:600 15px system-ui,-apple-system,sans-serif;padding:0 6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer}\
+.q-sk .nm small{display:block;font-weight:400;font-size:12px;color:var(--mut)}\
+.q-sk .ib{min-width:44px;min-height:44px;border:0;background:transparent;color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;border-radius:10px}\
+.q-sk .ib svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}\
+.q-sk .ib.off{opacity:.4}\
+#q3ctx{position:absolute;left:6px;right:6px;bottom:6px;z-index:7;display:none;gap:6px;flex-wrap:wrap;justify-content:center;pointer-events:none}\
+#q3ctx.on{display:flex}#q3ctx>*{pointer-events:auto}\
+#q3ctx .q-b{min-height:44px;background:var(--card);box-shadow:0 2px 8px rgba(0,0,0,.18)}#q3ctx .q-b.on{background:var(--acc);color:var(--accfg);border-color:var(--acc)}#q3ctx .q-b.pri{background:var(--acc);color:var(--accfg);border-color:var(--acc)}\
+#q3tip{position:absolute;left:8px;top:8px;right:8px;z-index:8;display:none;pointer-events:none;justify-content:flex-start}\
+#q3tip.on{display:flex}#q3tip>div{pointer-events:auto;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:6px 8px;font-size:13px;display:flex;gap:8px;align-items:center;box-shadow:0 2px 8px rgba(0,0,0,.18);max-width:100%}\
+#q3tip button{min-height:44px;padding:0 12px;border:1px solid var(--acc);background:var(--acc);color:var(--accfg);border-radius:10px;font-weight:600;cursor:pointer}\
+#q3vcb{display:none}\
+#q3vcb,#ahvcb{align-items:center;padding:4px 8px;gap:8px}#ahvcb label,#q3vcb label{flex-direction:row;align-items:center;gap:8px;font-size:13px;flex:1 1 auto}#ahvcb input,#q3vcb input{flex:1 1 80px;width:auto;min-width:70px;max-width:160px;min-height:44px}#ahvcb .mini,#q3vcb .mini{min-height:44px;min-width:44px}\
+#edcard.qv #q3ctx{bottom:62px}#edwrap.q3 .zb,#edwrap.q3.q3c .zb{top:8px;bottom:auto}#q3tip{top:60px}\
+.q-toast{position:absolute;left:50%;transform:translateX(-50%);top:60px;z-index:9;background:var(--ink);color:var(--bg);border-radius:10px;padding:8px 12px;font-size:13px;pointer-events:none;max-width:90%;text-align:center}\
+#edcard.aq #edwrap .zb{flex-wrap:wrap}\
+#edcard.aq #drw.qs{position:absolute;left:0;right:0;top:auto;bottom:0;width:auto;z-index:35;max-height:62%;overflow:auto;margin:0;background:var(--bg);border:1px solid var(--line);border-radius:16px 16px 0 0;box-shadow:0 -8px 24px rgba(0,0,0,.22);padding:6px 8px;display:none}\
+#edcard.aq #drw.qs{padding-bottom:calc(var(--qsb,64px) + 8px)}#edcard.aq #drw.qs.open{display:block}#edcard.aq #drw.qs:has(#aip.on){display:block;max-height:46%}@media(min-width:900px){#edcard.aq #drw.qs{left:236px}}#edcard.aq #drw.qs .drwb{display:flex}#edcard.aq #drw.qs .drwc{display:block}#edcard.aq #drw.qs .drwb{min-height:44px}\
+';
+/* ------------------------------------------------------------------ small helpers */
+function ico(d){return '<svg viewBox="0 0 24 24" aria-hidden="true">'+d+'</svg>'}
+var IC={eye:'<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',eyeoff:'<path d="M3 3l18 18M10.6 5.1A10 10 0 0 1 12 5c6 0 10 7 10 7a17 17 0 0 1-3.3 4M6.5 6.6C3.7 8.4 2 12 2 12s4 7 10 7c1.6 0 3-.4 4.3-1"/>',
+ dup:'<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>',del:'<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/>',
+ undo:'<path d="M9 7L4 12l5 5"/><path d="M4 12h10a6 6 0 0 1 0 12"/>',redo:'<path d="M15 7l5 5-5 5"/><path d="M20 12H10a6 6 0 0 0 0 12"/>',
+ ren:'<path d="M4 20h4L19 9l-4-4L4 16z"/>',up:'<path d="M12 20V6M6 12l6-6 6 6"/><path d="M5 20h14"/>',plus:'<path d="M12 5v14M5 12h14"/>',look:'<rect x="4" y="4" width="16" height="16" rx="1"/><path d="M4 12h16M12 4v16"/>',
+ x:'<path d="M6 6l12 12M18 6L6 18"/>'};
+var T3=[
+ ['orbit','Orbit','<ellipse cx="12" cy="12" rx="9" ry="4"/><path d="M12 3a9 9 0 0 1 0 18" /><circle cx="12" cy="12" r="1.6"/>','Orbit: drag to turn the view round'],
+ ['pan3','Pan','<path d="M12 3v18M3 12h18"/><path d="M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3"/>','Pan: drag to slide the view'],
+ ['sel3','Select','<path d="M5 3l5 15 2.5-6L19 9.5z"/><path d="M15 15l5 5"/>','Select a face or a sketch in 3D'],
+ ['push','Push/Pull','<rect x="4" y="12" width="11" height="8" rx="1"/><path d="M9 9V3M6 6l3-3 3 3"/>','Push/Pull: drag a face, or tap it and type a distance'],
+ ['mov3','Move 3D','<path d="M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3"/>','Move or copy a whole sketch in 3D (lock X, Y or Z, or type a distance)'],
+ ['rot3','Rotate 3D','<path d="M20 12a8 8 0 1 1-3-6.2"/><path d="M20 4v5h-5"/>','Rotate a sketch about an axis through a point'],
+ ['pof','On face','<path d="M3 17l9 4 9-4-9-4z"/><path d="M12 3v10M9 6l3-3 3 3"/>','Tap a face to start a new sketch plane on it'],
+ ['tape','Tape','<rect x="3" y="9" width="18" height="6" rx="1"/><path d="M7 9v3M11 9v2M15 9v3M19 9v2"/>','Tape measure: tap two points'],
+ ['bar3','3D line','<path d="M4 20L20 4"/><circle cx="4" cy="20" r="2"/><circle cx="20" cy="4" r="2"/>','Draw a bar between two 3D points']
+];
+AQ.T3=T3;
+var DRAWT={sketch:1,line:1,rect:1,circ:1,arch:1,slot:1,poly:1,star:1};
+/* ------------------------------------------------------------------ DOM */
+function build(){
+  if($q('q-head'))return;
+  var st=document.createElement('style');st.id='aqcss';st.textContent=CSS;document.head.appendChild(st);
+  var ec=$q('edcard'),wrap=$q('edwrap'),tbar=$q('tbar'),tw=$q('tbarw');
+  ec.classList.add('aq');document.getElementById('app').classList.add('aqon');
+  var hd=document.createElement('div');hd.id='q-head';
+  hd.innerHTML='<div class="q-seg" role="group" aria-label="View"><button type="button" id="q-vp" data-v="plan" class="on" aria-pressed="true" title="Flat plan view of the active sketch">Plan</button><button type="button" id="q-v3" data-v="3d" aria-pressed="false" title="3D view: the sketch stands on its plane in space">3D</button></div>'+
+   '<button type="button" class="q-b" id="q-plane" aria-haspopup="dialog" title="Sketch planes: choose, add, hide, copy or delete"><i></i><span>Ground</span></button>'+
+   '<button type="button" class="q-b" id="q-undo" aria-label="Undo" title="Undo">'+ico(IC.undo)+'</button><button type="button" class="q-b" id="q-redo" aria-label="Redo" title="Redo">'+ico(IC.redo)+'</button>'+
+   '<button type="button" class="q-b pri" id="q-pull" title="Pull the sketch up into a solid (height, taper, rings)">'+ico(IC.up)+'<span>Pull up</span></button>';
+  ec.insertBefore(hd,ec.firstChild);
+  ec.insertBefore(tbar,wrap);tbar.classList.add('q-fade');
+  /* bottom strip: Size chip + selection bar + actions in one two-row scroller */
+  var strip=document.createElement('div');strip.id='q-strip';
+  strip.appendChild($q('selbar'));strip.appendChild($q('edact'));
+  var chips=tw.querySelector('.edchips');if(chips)strip.insertBefore(chips,strip.firstChild);
+  tw.insertBefore(strip,$q('ahpanel')||null);
+  /* the drawing layers */
+  var cv=document.createElement('canvas');cv.id='q3cv';wrap.insertBefore(cv,wrap.firstChild);
+  var st2=document.createElement('div');st2.id='q3st';wrap.insertBefore(st2,$q('ev'));
+  var ov=document.createElement('canvas');ov.id='q3ov';wrap.appendChild(ov);
+  var cx=document.createElement('div');cx.id='q3ctx';wrap.appendChild(cx);
+  var tp=document.createElement('div');tp.id='q3tip';wrap.appendChild(tp);
+  var vc=document.createElement('div');vc.id='q3vcb';vc.className='ahv';
+  vc.innerHTML='<label><span id="q3l">Distance</span><input id="q3v" inputmode="decimal" autocomplete="off" enterkeyhint="done"></label><button type="button" class="mini go" id="q3ok">OK</button><button type="button" class="mini" id="q3x" aria-label="Cancel">&times;</button>';
+  tw.insertBefore(vc,tw.firstChild);
+  var sh=document.createElement('div');sh.id='q-sheet';sh.className='q-sheet';sh.setAttribute('role','dialog');ec.appendChild(sh);
+  /* extra 3D tool row */
+  hd.querySelector('#q-vp').onclick=function(){setView(false)};hd.querySelector('#q-v3').onclick=function(){setView(true)};
+  $q('q-undo').onclick=function(){qUndo()};$q('q-redo').onclick=function(){qRedo()};
+  $q('q-plane').onclick=function(){AQ.openPlanes&&AQ.openPlanes()};
+  $q('q-pull').onclick=function(){AQ.openPull&&AQ.openPull()};
+  tbar.addEventListener('scroll',fadeSync);window.addEventListener('resize',function(){layout();fadeSync()});
+  var _rz=0;function rz(){if(_rz)return;_rz=requestAnimationFrame(function(){_rz=0;layout();if(Q.on)onResize()})}
+  if(window.ResizeObserver){new ResizeObserver(rz).observe($q('pane'));new ResizeObserver(rz).observe(wrap)}
+  var zb=wrap.querySelector('.zb');if(zb){var lk=document.createElement('button');lk.type='button';lk.id='q-look';lk.setAttribute('aria-label','Look at plane');lk.title='Look at the sketch plane square-on';lk.innerHTML=ico(IC.look);lk.onclick=function(){lookAtPlane()};zb.appendChild(lk)}
+  placeDrw();placeLand();var mq=window.matchMedia&&matchMedia('(max-width:699px)');if(mq&&mq.addEventListener)mq.addEventListener('change',placeDrw);
+  var ml=window.matchMedia&&matchMedia('(max-height:500px) and (min-width:640px) and (orientation:landscape)');if(ml&&ml.addEventListener)ml.addEventListener('change',function(){placeDrw();placeLand();layout();Q.R=null;if(Q.on)onResize()});
+}
+/* landscape phone: head, tool rows and chips go into one scrolling left column, the canvas takes the rest */
+function placeLand(){
+  var ec=$q('edcard'),wrap=$q('edwrap'),hd=$q('q-head'),tb=$q('tbar'),tw=$q('tbarw');if(!ec||!wrap||!hd||!tb||!tw)return;
+  var land=matchMedia('(max-height:500px) and (min-width:640px) and (orientation:landscape)').matches,lf=$q('q-left');
+  if(land){
+    if(!lf){lf=document.createElement('div');lf.id='q-left';ec.insertBefore(lf,hd)}
+    lf.appendChild(hd);lf.appendChild(tb);lf.appendChild(tw);ec.classList.add('ql');
+  }else if(lf){
+    ec.insertBefore(hd,wrap);ec.insertBefore(tb,wrap);ec.insertBefore(tw,wrap.nextSibling);lf.remove();ec.classList.remove('ql');
+  }
+}
+AQ.placeLand=placeLand;
+function placeDrw(){
+  var dw=$q('drw'),ec=$q('edcard');if(!dw||!ec)return;
+  var narrow=window.matchMedia&&(matchMedia('(max-width:699px)').matches||matchMedia('(max-height:500px) and (min-width:640px) and (orientation:landscape)').matches);
+  if(narrow){if(dw.parentNode!==ec)ec.appendChild(dw);dw.classList.add('qs')}
+  else{dw.classList.remove('qs');var sk=$q('sketch');if(sk&&dw.parentNode!==sk)sk.appendChild(dw)}
+}
+function fadeSync(){var t=$q('tbar');if(!t)return;t.classList.toggle('mr',t.scrollLeft+t.clientWidth<t.scrollWidth-6)}
+function park(){var pane=$q('pane');if(pane&&innerWidth<700&&!($q('edcard')||{classList:{contains:function(){return 0}}}).classList.contains('ql')&&pane.scrollHeight>pane.clientHeight+2)pane.scrollTop=pane.scrollHeight}
+AQ.park=park;
+function layout(){
+  var pane=$q('pane'),ec=$q('edcard');if(!pane||!ec||ec.style.display==='none')return;
+  var cs=getComputedStyle(pane),pb=parseFloat(cs.paddingBottom)||0,top=ec.getBoundingClientRect().top-pane.getBoundingClientRect().top+pane.scrollTop;
+  var h=Math.max(ec.classList.contains('aq')&&(ec.classList.contains('ql')?150:innerWidth<700?(innerHeight<700?480:540):300),pane.clientHeight-pb-top-2);ec.style.setProperty('--qsb',(($q('tbarw')||{}).offsetHeight||64)+'px');var tall=h>pane.clientHeight-pb-top-2+2;ec.style.setProperty('--aqh',h+'px');
+  if(tall&&ec._aqh!==h){ec._aqh=h;setTimeout(park,30)}/* small screen: the page scrolls, park it with the whole card above the Back/Next bar */
+}
+/* ------------------------------------------------------------------ tool rows */
+function tools3Row(){
+  var tb=$q('tbar');if(!tb)return;
+  var old=tb.querySelector('.tbrow.q3r');if(old)old.remove();
+  var row=document.createElement('div');row.className='tbrow q3r';
+  row.innerHTML=T3.map(function(t){return '<button class="tb q3t'+(Q.tool===t[0]?' on':'')+'" data-q="'+t[0]+'" title="'+esc(t[3])+'" aria-label="'+esc(t[1])+'"><svg viewBox="0 0 24 24">'+t[2]+'</svg><span>'+esc(t[1])+'</span></button>'}).join('');
+  tb.appendChild(row);
+  [].forEach.call(row.querySelectorAll('.q3t'),function(b){b.onclick=function(){setTool3(b.dataset.q)}});
+  if(Q.tool)[].forEach.call(tb.querySelectorAll('.tb:not(.q3t)'),function(b){b.classList.remove('on')});
+  var pan=tb.querySelector('.tb[data-t="pan"] span');if(pan)pan.textContent=Q.on?'Pan':'Move view';
+  fadeSync();
+}
+function setTool3(id){
+  if(!Q.on)setView(true);
+  endOp();try{setTool('sel')}catch(e){ED.tool='sel'}
+  Q.tool=id;toolUI();toolHint();req();
+  var t=AQ.tools&&AQ.tools[id];if(t&&t.enter)t.enter();
+}
+AQ.setTool3=setTool3;
+function toolHint(){
+  var h=$q('ehint');if(!h||!Q.tool)return;var t=T3.filter(function(x){return x[0]===Q.tool})[0];
+  var tx={orbit:'Drag to turn the view. Two fingers: pinch to zoom, drag to pan, twist to turn.',sel3:'Tap a face to select it. Tap a face of another sketch to edit that sketch.',push:'Drag a face out or in, or tap it and type a distance. A flat face makes a solid, a solid top changes its height.',mov3:'Tap a sketch, then drag it. Lock X, Y or Z with the buttons, or type a distance.',rot3:'Tap a sketch, pick the axis, then drag round to rotate it. You can type an angle.',pof:'Tap a face: a new sketch plane opens on it and the view turns square-on.',tape:'Tap two points to measure between them.',bar3:'Tap two points to place a bar. Lock X, Y or Z, or type the length.'}[Q.tool];
+  h.textContent=tx||t[3];
+}
+/* ------------------------------------------------------------------ ED hooks (the contract's ED.evMap) */
+var _evPos=evPos,_edSize=edSize;
+ED.evMap=null;ED.vsz=null;
+function hookEd(){
+  /* app.html's evPos / edSize already consult ED.evMap / ED.vsz (one-line hooks); nothing else to patch */
+}
+function evMap(e){
+  var o=Q.o||wrapOrigin();if(!Q.Mi)return [0,0];var p=A.app3(Q.Mi,e.clientX-o[0],e.clientY-o[1]);return p;
+}
+function wrapOrigin(){var w=$q('edwrap'),r=w.getBoundingClientRect();return Q.o=[r.left+w.clientLeft,r.top+w.clientTop]}
+function wrapSize(){var w=$q('edwrap');return [w.clientWidth,w.clientHeight]}
+/* ------------------------------------------------------------------ scene cache */
+function planeOf(id){try{return SC3.basis(id)}catch(e){return null}}
+function activePlane(){return Q.act?planeOf(Q.act):null}
+function newell(p){var n=[0,0,0];for(var i=0;i<p.length;i++){var a=p[i],b=p[(i+1)%p.length];n[0]+=(a[1]-b[1])*(a[2]+b[2]);n[1]+=(a[2]-b[2])*(a[0]+b[0]);n[2]+=(a[0]-b[0])*(a[1]+b[1])}return A.unit(n)}
+function prepFace(f){
+  var p=f.poly3,n=newell(p);if(f.plane&&f.plane.n&&A.dot(n,f.plane.n)<0)n=A.mul(n,-1);
+  var u=A.unit(A.sub(p[1]||[1,0,0],p[0])),tu=A.sub(u,A.mul(n,A.dot(u,n)));u=A.unit(tu);if(!A.len(u))u=Math.abs(n[2])>.9?[1,0,0]:A.unit(A.cross([0,0,1],n));var v=A.cross(n,u);
+  f._n=n;f._o=p[0];f._u=u;f._v=v;f._2=p.map(function(q){var d=A.sub(q,p[0]);return [A.dot(d,u),A.dot(d,v)]});
+}
+function refresh(){
+  if(!window.SC3)return;
+  try{Q.sc=SC3.get();Q.act=Q.sc.active;Q.faces=SC3.faces3()||[]}catch(e){console.error('aq refresh',e);return}
+  Q.faces.forEach(prepFace);
+  /* solids: outward normals */
+  var by={};Q.faces.forEach(function(f){(by[f.sk]=by[f.sk]||[]).push(f)});
+  Q.faces.forEach(function(f){var sk=skOf(f.sk);f._ext=!!(sk&&sk.ext);var g=by[f.sk];
+    if(f._ext&&g.length>1){var c=[0,0,0];g.forEach(function(h){c=A.add(c,h.anchor3||h.poly3[0])});c=A.mul(c,1/g.length);var o=f.anchor3||f.poly3[0];if(A.dot(f._n,A.sub(o,c))<0)f._n=A.mul(f._n,-1);
+      var b=planeOf(f.sk);f._kind=b&&Math.abs(A.dot(f._n,b.n))>.999?(A.dot(A.sub(o,b.o),b.n)>1e-6&&A.dot(f._n,b.n)>0?'top':'bottom'):'side'}else f._kind='sketch'});
+  Q.outl={};Q.sc.sketches.forEach(function(s){var b=planeOf(s.id);if(!b)return;Q.outl[s.id]=(s.paths||[]).map(function(p){var q=[];try{q=samplePath(p,6)}catch(e){}return {closed:!!p.closed,pts:q.map(function(a){return A.toWorld(b,a[0],a[1])})}})});
+  buildSnap();
+}
+function skOf(id){return Q.sc&&Q.sc.sketches.filter(function(s){return s.id===id})[0]}
+function buildSnap(){
+  var S=[];function pt(p,l){S.push({p:p,l:l})}
+  Q.sc.sketches.forEach(function(s){if(s.vis===false)return;(Q.outl[s.id]||[]).forEach(function(o,pi){var p=s.paths[pi];if(!p)return;
+    p.pts.forEach(function(q,i){pt(A.toWorld(planeOf(s.id),q[0],q[1]),'Endpoint')});
+    for(var i=0;i<o.pts.length-(o.closed?0:1);i+=1){}})});
+  Q.faces.forEach(function(f){f.poly3.forEach(function(p){pt(p,'Corner')});for(var i=0;i<f.poly3.length;i++){var a=f.poly3[i],b=f.poly3[(i+1)%f.poly3.length];pt(A.mul(A.add(a,b),.5),'Midpoint')}});
+  var fr=(Q.sc.free||{nodes:[],bars:[]});fr.nodes.forEach(function(p){pt(p,'Endpoint')});fr.bars.forEach(function(b){var a=fr.nodes[b.a],c=fr.nodes[b.b];if(a&&c)pt(A.mul(A.add(a,c),.5),'Midpoint')});
+  pt([0,0,0],'Origin');Q.snap=S;
+}
+var _rt=0;
+function onScene(){clearTimeout(_rt);_rt=setTimeout(function(){var prev=Q.act;refresh();updateChips();if(Q.on&&Q.act!==prev){Q.R=null;refit(true)}else if(Q.on){planeMoved()}req()},30)}
+function afterScene(){refresh();updateChips();if(Q.on){Q.R=null;refit(true);req()}}
+var _pk='';
+function planeMoved(){var b=activePlane();if(!b)return;var k=JSON.stringify([b.o,b.u,b.v]);if(k!==_pk){_pk=k;Q.R=null;refit(true)}}
+/* ------------------------------------------------------------------ view switch + hosting */
+function setView(on){setTimeout(park,120);
+  on=!!on;if(on===Q.on&&Q.started&&Q.hostedOnce!==undefined)return;
+  var ec=$q('edcard'),wrap=$q('edwrap'),ev=$q('ev');
+  if(on){
+    Q.planeV=JSON.parse(JSON.stringify(ED.view));Q.planeVSk=Q.act;Q.on=true;refresh();
+    wrap.classList.add('q3');ec.classList.add('q3on');ED.evMap=evMap;
+    if(!Q.camInit){var sc0=null;try{sc0=SC3.cam&&SC3.cam()}catch(e){}Q.cam=sc0&&sc0.dist?sc0:sceneCam();Q.camInit=true}
+    Q.R=null;wrapOrigin();refit(true);tools3Row();toolUI();
+  }else{
+    endOp();Q.tool=null;Q.on=false;wrap.classList.remove('q3');ec.classList.remove('q3on');ED.evMap=null;ED.vsz=null;
+    ev.style.cssText='';ev.removeAttribute('class');
+    if(Q.planeV&&Q.planeVSk===Q.act)ED.view=Q.planeV;else fitView();
+    var tf=$q('ez-f');
+    edRender();toolUI();hideCtx();
+  }
+  Q.hostedOnce=1;
+  $q('q-vp').classList.toggle('on',!on);$q('q-v3').classList.toggle('on',on);$q('q-vp').setAttribute('aria-pressed',!on);$q('q-v3').setAttribute('aria-pressed',on);
+  try{edInsp()}catch(e){}
+  layout();req();
+}
+AQ.setView=setView;
+function sceneCam(){
+  var pts=[],b=activePlane();
+  Q.faces.forEach(function(f){f.poly3.forEach(function(p){pts.push(p)})});
+  Object.keys(Q.outl).forEach(function(k){Q.outl[k].forEach(function(o){o.pts.forEach(function(p){pts.push(p)})})});
+  var fr=(Q.sc&&Q.sc.free)||{nodes:[]};fr.nodes.forEach(function(p){pts.push(p)});
+  if(b){[[-500,-300],[1100,-300],[1100,800],[-500,800]].forEach(function(q){});}
+  var base={yaw:-40,pitch:32,dist:2600,t:[0,0,0],ortho:false},sz=wrapSize();
+  if(pts.length<3||!b){return A.fitCam(base,[[0,0,0],[1000,0,0],[1000,700,0],[0,700,300]],sz[0],sz[1])}
+  pts.push([0,0,0]);return A.fitCam(base,pts,sz[0],sz[1]);
+}
+function onResize(){wrapOrigin();Q.R=null;refit(true);req()}
+/* choose the virtual rectangle, set ED.view/vsz, re-render the svg when it changed */
+function refit(force){
+  if(!Q.on)return;var b=activePlane(),sz=wrapSize();if(!b||sz[0]<20)return;
+  var V=A.view(Q.cam,sz[0],sz[1]);Q.V=V;
+  var R=A.rectFor(V,b,{maxPx:Math.min(1900,Math.max(900,Math.round(Math.max(sz[0],sz[1])*2.3)))}),C=Q.R,ch=force||!C;
+  if(C&&!ch&&(!ED.vsz||ED.view.cx!==C.cx||ED.view.cy!==C.cy||ED.view.s!==C.s))ch=true; /* SC3.activate loads the sketch's own ED.view: put ours back */
+  if(C&&!ch){
+    var ratio=R.s/C.s,off=Math.hypot(R.cx-C.cx,R.cy-C.cy)*C.s,lim=C.w*.22;
+    var vis=A.rectVisible(V,b,C);
+    if(ratio>1.7||ratio<.55||off>lim||!vis)ch=true;
+  }
+  if(ch){Q.R=R;ED.vsz=[R.w,R.h];ED.view={cx:R.cx,cy:R.cy,s:R.s};var ev=$q('ev');ev.style.width=R.w+'px';ev.style.height=R.h+'px';edRender()}
+  applyM();
+}
+function applyM(){
+  var b=activePlane();if(!b||!Q.R||!Q.V)return;
+  var M=A.virtToScreenM(Q.V,b,Q.R);Q.M=M;Q.Mi=A.inv3(M);
+  var ev=$q('ev');ev.style.transform=A.css3d(M);
+  ev.classList.toggle('q3off',false);
+}
+/* ------------------------------------------------------------------ frame loop */
+var _raf=0;
+function req(){if(_raf)return;_raf=requestAnimationFrame(function(){_raf=0;frame()})}
+AQ.req=req;
+var _cs=0;function saveCam(){clearTimeout(_cs);_cs=setTimeout(function(){try{if(SC3.cam)SC3.cam(JSON.parse(JSON.stringify(Q.cam)))}catch(e){}},400)}
+function frame(){
+  if(!Q.on){hideCtx();return}saveCam();
+  var sz=wrapSize();if(sz[0]<10)return;
+  Q.V=A.view(Q.cam,sz[0],sz[1]);refit(false);
+  AQ.draw&&AQ.draw();
+}
+/* ------------------------------------------------------------------ camera animation */
+function animTo(cam,ms){
+  var a=JSON.parse(JSON.stringify(Q.cam)),t0=performance.now();ms=ms==null?380:ms;
+  if(Q.anim)cancelAnimationFrame(Q.anim);
+  var reduced=window.matchMedia&&matchMedia('(prefers-reduced-motion:reduce)').matches;
+  if(reduced||ms<=0){Q.cam=cam;Q.anim=0;req();return}
+  (function step(){var k=Math.min(1,(performance.now()-t0)/ms),e=k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2;Q.cam=A.lerpCam(a,cam,e);req();if(k<1)Q.anim=requestAnimationFrame(step);else{Q.anim=0;Q.cam=cam;req()}})();
+}
+AQ.animTo=animTo;
+function lookAtPlane(){var b=activePlane();if(!b)return;if(!Q.on)setView(true);var c=planeCentre(b);animTo(A.lookAt(Q.cam,b,{centre:c,dist:Math.max(300,Q.cam.dist)}),380);hideTip()}
+AQ.lookAtPlane=lookAtPlane;
+function planeCentre(b){
+  var s=skOf(Q.act),pts=[];if(s)(Q.outl[s.id]||[]).forEach(function(o){o.pts.forEach(function(p){pts.push(p)})});
+  if(!pts.length)return A.add(b.o,A.add(A.mul(b.u,400),A.mul(b.v,300)));
+  var lo=[1e18,1e18,1e18],hi=[-1e18,-1e18,-1e18];pts.forEach(function(p){for(var k=0;k<3;k++){lo[k]=Math.min(lo[k],p[k]);hi[k]=Math.max(hi[k],p[k])}});
+  return [(lo[0]+hi[0])/2,(lo[1]+hi[1])/2,(lo[2]+hi[2])/2];
+}
+function fitAll(){
+  if(!Q.on)return;var sz=wrapSize(),pts=[];
+  Q.faces.forEach(function(f){f.poly3.forEach(function(p){pts.push(p)})});
+  Object.keys(Q.outl).forEach(function(k){var s=skOf(k);if(s&&s.vis===false)return;Q.outl[k].forEach(function(o){o.pts.forEach(function(p){pts.push(p)})})});
+  pts.push([0,0,0]);animTo(A.fitCam(Q.cam,pts,sz[0],sz[1]),300);
+}
+AQ.fitAll=fitAll;
+/* offer 'Look at plane' when a drawing tool is picked while the plane is nearly edge-on */
+function checkAngle(){
+  var b=activePlane();if(!Q.on||!b||Q.tool||!DRAWT[ED.tool]){hideTip();return}
+  if(A.angleToPlane(Q.cam,b)<25)showTip('The plane is nearly edge-on, so drawing is imprecise.','Look at plane',lookAtPlane);else hideTip();
+}
+function showTip(txt,btn,fn){var t=$q('q3tip');t.innerHTML='<div><span>'+esc(txt)+'</span><button type="button">'+esc(btn)+'</button></div>';t.classList.add('on');t.querySelector('button').onclick=function(){fn();hideTip()};Q.tipT=setTimeout(hideTip,9000)}
+function hideTip(){var t=$q('q3tip');if(t){t.classList.remove('on');t.innerHTML=''}clearTimeout(Q.tipT)}
+AQ.checkAngle=checkAngle;
+function toast(t,ms){var w=$q('edwrap'),d=document.createElement('div');d.className='q-toast';d.textContent=t;d.setAttribute('role','status');w.appendChild(d);setTimeout(function(){d.remove()},ms||2600)}
+AQ.toast=toast;
+/* ------------------------------------------------------------------ undo / redo: one history for sketch edits (ED) and scene operations */
+function snapScene(){try{return JSON.stringify(SC3.get())}catch(e){return null}}
+AQ.snap=function(label){var s=snapScene();if(s){Q.log.push({t:'s',s:s,l:label});Q.rlog=[];if(Q.log.length>80)Q.log.shift()}};
+function qUndo(){
+  var top=Q.log[Q.log.length-1];
+  if(!top){undo();return}
+  Q.log.pop();
+  if(top.t==='e'){if(SC3.get().active!==top.sk)SC3.activate(top.sk);Q.rlog.push(top);undo()}
+  else{Q.rlog.push({t:'s',s:snapScene()});restore(top.s)}
+  afterUR();
+}
+function qRedo(){
+  var top=Q.rlog[Q.rlog.length-1];
+  if(!top){redo();return}
+  Q.rlog.pop();
+  if(top.t==='e'){if(SC3.get().active!==top.sk)SC3.activate(top.sk);Q.log.push(top);redo()}
+  else{Q.log.push({t:'s',s:snapScene()});restore(top.s)}
+  afterUR();
+}
+function restore(s){var sc=JSON.parse(s);SC3.set(sc);try{if(SC3.setFree)SC3.setFree(sc.free||null);if(SC3.live&&!SC3.live()&&SC3._pushEmpty)SC3._pushEmpty()}catch(e){}Q.R=null}
+function afterUR(){refresh();updateChips();if(Q.on){Q.R=null;refit(true)}req()}
+/* ------------------------------------------------------------------ wrap ED functions */
+function wrapEd(){
+  var _push=pushH;pushH=function(){if(Q.started&&window.SC3){try{Q.log.push({t:'e',sk:SC3.get().active});Q.rlog=[];if(Q.log.length>200)Q.log.shift()}catch(e){}}return _push.apply(this,arguments)};
+  var _toolUI=toolUI;toolUI=function(){var r=_toolUI.apply(this,arguments);try{tools3Row();rebindUR()}catch(e){console.error(e)}return r};
+  var _setTool=setTool;setTool=function(t){if(Q.on&&t==='pan'){endOp();Q.tool=null}else{endOp();Q.tool=null}var r=_setTool.apply(this,arguments);Q.tool=null;try{tools3Row();toolHint();checkAngle();req()}catch(e){}return r};
+  var _fit=fitView;fitView=function(){if(Q.on){fitAll();return}return _fit.apply(this,arguments)};
+  var _zoom=zoomBy;zoomBy=function(f){if(Q.on){Q.cam=A.zoom(Q.cam,f,Q.V);req();return}return _zoom.apply(this,arguments)};
+  if(typeof ahMenuAt==='function'){var _mn=ahMenuAt;ahMenuAt=function(pos,w){if(Q.on&&Q.M){var sp=A.app3(Q.M,pos[0],pos[1]),z=ED.sz;ED.sz=wrapSize();try{return _mn.call(this,sp,w)}finally{ED.sz=z}}return _mn.apply(this,arguments)}}
+  if(window.AJ){var _ao=AJ.open;AJ.open=function(){if(Q.started&&AQ.openPull){AQ.openPull();return}return _ao.apply(this,arguments)};if(AJ.pullShape){var _ps=AJ.pullShape;AJ.pullShape=function(pi){if(Q.started&&AQ.openPull){if(typeof ED!=='undefined'&&ED.paths[pi])ED.sel={p:pi,k:'p'};AQ.openPull();return}return _ps.apply(this,arguments)}}
+    if(AJ.wirePanel){var _wp=AJ.wirePanel;AJ.wirePanel=function(el){var r=_wp.apply(this,arguments);var b=el&&el.querySelector&&el.querySelector('#aj-pull');if(b&&Q.started){var _ob=b.onclick;b.onclick=function(){if(Q.started)AQ.openPull();else if(_ob)_ob.apply(this,arguments)}};return r}}}
+  var _insp=edInsp;edInsp=function(){var dw=$q('drw'),was=dw&&dw.classList.contains('open'),r=_insp.apply(this,arguments);
+    /* on phones the old code opens the inspector by itself when something is selected: here it is a sheet over the canvas, so only the Size chip opens it */
+    if(dw&&dw.classList.contains('qs')&&!was&&dw.classList.contains('open')){dw.classList.remove('open');var b=$q('drwb');if(b)b.setAttribute('aria-expanded','false')}
+    return r};
+}
+function rebindUR(){var u=$q('a-undo'),r=$q('a-redo');if(u)u.onclick=qUndo;if(r)r.onclick=qRedo}
+/* ------------------------------------------------------------------ context bar / typed box shells (filled by the tools) */
+function hideCtx(){var c=$q('q3ctx');if(c){c.classList.remove('on');c.innerHTML=''}var w=$q('edwrap');if(w)w.classList.remove('q3c')}
+function endOp(){var t=Q.tool&&AQ.tools&&AQ.tools[Q.tool];try{if(t&&t.leave)t.leave();if(t&&t.op!==undefined)t.op=null}catch(e){}Q.op=null;Q.hover=null;vcbHide();hideCtx()}
+function vcbShow(label,val){var v=$q('q3vcb');v.style.display='flex';var ec=$q('edcard');if(ec)ec.classList.add('qv');$q('q3l').textContent=label;var i=$q('q3v');if(document.activeElement!==i)i.value=val==null?'':val}
+function vcbHide(){var v=$q('q3vcb');if(v)v.style.display='none';var ec=$q('edcard');if(ec)ec.classList.remove('qv');var i=$q('q3v');if(i)i.value=''}
+AQ.vcbShow=vcbShow;AQ.vcbHide=vcbHide;AQ.endOp=endOp;AQ.hideCtx=hideCtx;AQ.refresh=refresh;AQ.updateChips=function(){updateChips()};
+function updateChips(){
+  var c=$q('q-plane');if(!c||!Q.sc)return;var s=skOf(Q.act);if(!s)return;c.querySelector('span').textContent=s.name+(s.ext?' (solid)':'');
+  var pl=$q('q-pull');if(pl)pl.querySelector('span').textContent=s.ext?'Edit solid':'Pull up';
+  AQ.sheetRefresh&&AQ.sheetRefresh();
+}
+/* ------------------------------------------------------------------ start */
+AQ.start=function(){
+  if(Q.started||!window.SC3)return false;
+  Q.started=true;build();wrapEd();
+  /* the browser's harmless 'ResizeObserver loop' notice must not light the red error bar when panels change size */
+  try{var _oe=window.onerror;window.onerror=function(m){if(/ResizeObserver loop/.test(String(m)))return true;return _oe?_oe.apply(this,arguments):false}}catch(e){}
+  try{SC3.onChange(onScene)}catch(e){}
+  ['activate','set'].forEach(function(k){var f=SC3[k];if(typeof f!=='function'||f.__aq)return;var w=function(){var r=f.apply(SC3,arguments);try{afterScene()}catch(e){console.error('aq after',e)}return r};w.__aq=1;SC3[k]=w});
+  refresh();updateChips();toolUI();layout();fadeSync();
+  AQ.bindGestures&&AQ.bindGestures();
+  return true;
+};
+AQ.refit=refit;AQ.setView=setView;AQ.layout=layout;AQ.activePlane=activePlane;AQ.skOf=skOf;AQ.planeOf=planeOf;AQ.hide=hideTip;AQ.showTip=showTip;AQ.wrapSize=wrapSize;AQ.wrapOrigin=wrapOrigin;AQ.cam=function(c){if(c){Q.cam=c;req()}return Q.cam};
+})();
+
+/* TASK-AQ ui 2: gestures (two fingers always orbit/zoom/pan, mouse wheel / right / middle drag) and the canvas layers under and over the hosted 2D editor. */
+(function(){
+var A=AQV,Q=AQ.Q;
+function $q(id){return document.getElementById(id)}
+/* ------------------------------------------------------------------ gestures */
+var P=Q.P;
+function alive(){return Object.keys(P).filter(function(k){return !P[k].dead})}
+function local(e){var o=AQ.wrapOrigin();return [e.clientX-o[0],e.clientY-o[1]]}
+function isUI(t){return !!(t&&t.closest&&t.closest('.zb,#ahmenu,#q3ctx,#q3tip,.q-sheet,.q-toast,#ahvcb,#q3vcb,#aip'))}
+function onEv(t){var ev=$q('ev');return t===ev||(ev&&ev.contains(t))}
+function cancelED(){
+  try{if(typeof ahPinchRevert==='function')ahPinchRevert()}catch(e){}
+  var ev=$q('ev');if(!ev)return;
+  if(ED.drag||Object.keys(ED.pointers).length||ED.pinch){
+    Object.keys(ED.pointers).slice().forEach(function(id){try{ev.dispatchEvent(new PointerEvent('pointercancel',{pointerId:+id,bubbles:true}))}catch(e){}});
+  }
+  ED.drag=null;ED.pointers={};ED.pinch=null;ED.pts=[];ED.tmp=null;
+  try{edRender()}catch(e){}
+}
+function toolObj(){if(!Q.tool&&window.AI&&AI.S&&AI.S.on)return null;var id=Q.tool||(ED.tool==='pan'?'pan':null);return id&&AQ.tools?AQ.tools[id]:null}
+function startGesture(){
+  var ids=alive(),a=P[ids[0]],b=P[ids[1]];
+  if(Q.td){var t=toolObj();try{t&&t.cancel&&t.cancel()}catch(e){}Q.td=null}
+  if(Q.md)Q.md=null;
+  cancelED();
+  Q.gest={ids:[ids[0],ids[1]],c:[(a.x+b.x)/2,(a.y+b.y)/2],d:Math.hypot(a.x-b.x,a.y-b.y)||1,ang:Math.atan2(b.y-a.y,b.x-a.x)};
+  if(Q.anim){cancelAnimationFrame(Q.anim);Q.anim=0}
+}
+function updGesture(){
+  var g=Q.gest,a=P[g.ids[0]],b=P[g.ids[1]];if(!a||!b)return;
+  var c=[(a.x+b.x)/2,(a.y+b.y)/2],d=Math.hypot(a.x-b.x,a.y-b.y)||1,ang=Math.atan2(b.y-a.y,b.x-a.x),V=Q.V;
+  var cam=Q.cam;
+  var f=d/g.d;if(f>0.2&&f<5)cam=A.zoom(cam,f,V,c[0],c[1]);
+  var V2=A.view(cam,V.W,V.H);cam=A.pan(cam,V2,c[0]-g.c[0],c[1]-g.c[1]);
+  var da=ang-g.ang;if(da>Math.PI)da-=2*Math.PI;if(da<-Math.PI)da+=2*Math.PI;
+  if(Math.abs(da)<1.2)cam=A.twistOrbit(cam,da*180/Math.PI,0);
+  Q.cam=cam;g.c=c;g.d=d;g.ang=ang;AQ.req();
+}
+function swallow(e){e.stopPropagation();if(e.cancelable)e.preventDefault()}
+var H={
+ pointerdown:function(e){
+  if(!Q.on||isUI(e.target))return;
+  var p=local(e);P[e.pointerId]={x:p[0],y:p[1],x0:p[0],y0:p[1],t0:Date.now(),type:e.pointerType,dead:false};
+  var ids=alive();
+  if(ids.length>=2){if(!Q.gest)startGesture();swallow(e);return}
+  if(e.pointerType==='mouse'&&(e.button===1||e.button===2)){
+    Q.md={id:e.pointerId,mode:(e.shiftKey?'pan':'orbit'),x:p[0],y:p[1],cam:Q.cam};
+    try{$q('q3st').setPointerCapture(e.pointerId)}catch(x){}swallow(e);return}
+  var t=toolObj();
+  if(t){
+    Q.td={id:e.pointerId,t:t};try{$q('q3st').setPointerCapture(e.pointerId)}catch(x){}
+    swallow(e);t.down&&t.down(p,e);return}
+  if(!onEv(e.target)){swallow(e);return} /* 2D tool, finger outside the hosted rectangle */
+  AQ.checkAngle&&0;
+ },
+ pointermove:function(e){
+  if(!Q.on)return;var pp=P[e.pointerId],p=local(e);
+  if(pp){pp.x=p[0];pp.y=p[1]}
+  if(Q.gest){if(pp&&Q.gest.ids.indexOf(String(e.pointerId))>=0||pp&&Q.gest.ids.indexOf(e.pointerId)>=0)updGesture();swallow(e);return}
+  if(pp&&pp.dead){swallow(e);return}
+  if(Q.md&&Q.md.id===e.pointerId){
+    var m=Q.md;if(m.mode==='pan'){var V0=A.view(m.cam,Q.V.W,Q.V.H);Q.cam=A.pan(m.cam,V0,p[0]-m.x,p[1]-m.y)}else Q.cam=A.orbit(m.cam,p[0]-m.x,p[1]-m.y);
+    AQ.req();swallow(e);return}
+  if(Q.td&&Q.td.id===e.pointerId){swallow(e);Q.td.t.move&&Q.td.t.move(p,e);return}
+  if(!pp&&Q.tool){var t=toolObj();if(t&&t.hover){t.hover(p,e)}return}
+ },
+ pointerup:function(e){
+  if(!Q.on)return;var pp=P[e.pointerId],p=local(e);
+  if(!pp)return;
+  var g=Q.gest;delete P[e.pointerId];
+  if(g){swallow(e);var left=alive();
+    if(left.length<2){Q.gest=null;left.forEach(function(k){P[k].dead=true})}
+    return}
+  if(pp.dead){swallow(e);return}
+  if(Q.md&&Q.md.id===e.pointerId){Q.md=null;swallow(e);return}
+  if(Q.td&&Q.td.id===e.pointerId){var t=Q.td.t,td=Q.td;swallow(e);try{t.up&&t.up(p,e,td)}finally{Q.td=null}return}
+ },
+ pointercancel:function(e){
+  if(!Q.on||e.isTrusted===false)return;var pp=P[e.pointerId];delete P[e.pointerId];
+  if(Q.gest){var left=alive();if(left.length<2){Q.gest=null;left.forEach(function(k){P[k].dead=true})}return}
+  if(Q.md&&Q.md.id===e.pointerId)Q.md=null;
+  if(Q.td&&Q.td.id===e.pointerId){var t=Q.td.t;Q.td=null;t.cancel&&t.cancel()}
+ }
+};
+function wheel(e){
+  if(!Q.on)return;e.preventDefault();e.stopPropagation();
+  var p=local(e),k=Math.exp(-e.deltaY*(e.ctrlKey?.012:.0016));
+  Q.cam=A.zoom(Q.cam,k,Q.V,p[0],p[1]);AQ.req();
+}
+AQ.bindGestures=function(){
+  var w=$q('edwrap');
+  ['pointerdown','pointermove','pointerup','pointercancel'].forEach(function(t){w.addEventListener(t,H[t],true)});
+  w.addEventListener('wheel',wheel,{passive:false,capture:true});
+  w.addEventListener('contextmenu',function(e){if(Q.on)e.preventDefault()},true);
+  document.addEventListener('keydown',function(e){
+    if(!Q.on||MODE!=='draw')return;var t=e.target&&e.target.tagName;if(t==='INPUT'||t==='SELECT'||t==='TEXTAREA')return;
+    if(e.key==='Escape'&&Q.tool){AQ.endOp();AQ.req()}
+  });
+};
+/* ------------------------------------------------------------------ basic tools: orbit, pan */
+AQ.tools=AQ.tools||{};
+AQ.tools.orbit={down:function(p){Q.td.p0=p;Q.td.cam=Q.cam},move:function(p){var d=Q.td;if(!d)return;Q.cam=A.orbit(d.cam,p[0]-d.p0[0],p[1]-d.p0[1]);AQ.req()},up:function(){}};
+AQ.tools.pan3=AQ.tools.pan={down:function(p){Q.td.p0=p;Q.td.cam=Q.cam},move:function(p){var d=Q.td;if(!d)return;var V0=A.view(d.cam,Q.V.W,Q.V.H);Q.cam=A.pan(d.cam,V0,p[0]-d.p0[0],p[1]-d.p0[1]);AQ.req()},up:function(){}};
+/* ------------------------------------------------------------------ canvas drawing */
+function col(n,d){return AQ.cssv(n,d)}
+function setup(cv){
+  var w=cv.parentNode.clientWidth,h=cv.parentNode.clientHeight,dpr=Math.min(window.devicePixelRatio||1,2.5);
+  if(cv.width!==Math.round(w*dpr)||cv.height!==Math.round(h*dpr)){cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr)}
+  var g=cv.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,w,h);return g;
+}
+function clip(V,pts){ /* Sutherland-Hodgman against the near plane; returns screen points */
+  var pr=pts.map(function(p){return V.project(p)});
+  if(V.ortho||pr.every(function(q){return q.ok}))return pr.map(function(q){return [q.x,q.y]});
+  if(pr.every(function(q){return !q.ok}))return null;
+  var out=[];
+  for(var i=0;i<pts.length;i++){var a=pts[i],b=pts[(i+1)%pts.length],qa=pr[i],qb=pr[(i+1)%pts.length];
+    if(qa.ok)out.push([qa.x,qa.y]);
+    if(qa.ok!==qb.ok){var t=(V.near-qa.z)/(qb.z-qa.z),q=V.project(A.add(a,A.mul(A.sub(b,a),t)));out.push([q.x,q.y])}}
+  return out.length>=3?out:null;
+}
+AQ.clip=clip;
+function path(g,pts){g.beginPath();pts.forEach(function(q,i){i?g.lineTo(q[0],q[1]):g.moveTo(q[0],q[1])})}
+function line3(g,V,a,b){var s=V.seg(a,b);if(!s)return;g.beginPath();g.moveTo(s[0],s[1]);g.lineTo(s[2],s[3]);g.stroke()}
+AQ.line3=line3;
+function niceStep(V,c){var ppm=V.depthScale(c),N=[1,2,5,10,20,50,100,200,500,1000,2000,5000,10000];for(var i=0;i<N.length;i++)if(N[i]*ppm>=34)return N[i];return N[N.length-1]}
+function drawGrid(g,V){
+  var b=AQ.activePlane();
+  var ground=b&&Math.abs(b.n[2])>.999&&Math.abs(b.o[2])<1e-6;
+  var c=[Q.cam.t[0],Q.cam.t[1],0],st=niceStep(V,c),n=14,cx=Math.round(c[0]/st)*st,cy=Math.round(c[1]/st)*st,L=st*n;
+  g.lineWidth=1;g.strokeStyle=col('--line','#ccc');g.globalAlpha=ground?.0:.55;
+  if(!ground){for(var i=-n;i<=n;i++){line3(g,V,[cx+i*st,cy-L,0],[cx+i*st,cy+L,0]);line3(g,V,[cx-L,cy+i*st,0],[cx+L,cy+i*st,0])}}
+  g.globalAlpha=1;
+  var X=1e5;g.lineWidth=1.6;
+  g.strokeStyle='#d93025';g.globalAlpha=.85;line3(g,V,[-X,0,0],[X,0,0]);
+  g.strokeStyle='#1a9d3c';line3(g,V,[0,-X,0],[0,X,0]);
+  g.strokeStyle='#2a5bd7';line3(g,V,[0,0,-X],[0,0,X]);g.globalAlpha=1;
+}
+var LIGHT=A.unit([.4,-.55,.75]);
+function drawFaces(g,V){
+  var dk=document.documentElement.dataset.theme==='dark'||(!document.documentElement.dataset.theme&&window.matchMedia&&matchMedia('(prefers-color-scheme:dark)').matches);
+  var list=Q.faces.filter(function(f){var s=AQ.skOf(f.sk);return s&&s.vis!==false});
+  list.forEach(function(f){var c=f.anchor3||f.poly3[0];f._z=V.project(c).z});
+  list.sort(function(a,b){return b._z-a._z});
+  var ink=col('--ink','#222'),acc=col('--acc','#c4420f');
+  list.forEach(function(f){
+    var pts=clip(V,f.poly3);if(!pts)return;
+    var sk=AQ.skOf(f.sk),solid=f._ext;
+    if(solid){var k=.55+.45*Math.abs(A.dot(f._n,LIGHT));var base=dk?[150,165,190]:[88,104,132];g.fillStyle='rgba('+Math.round(base[0]*k+(dk?0:60*(1-k)))+','+Math.round(base[1]*k+(dk?0:60*(1-k)))+','+Math.round(base[2]*k+(dk?0:60*(1-k)))+','+(dk?.62:.55)+')'}
+    else g.fillStyle=dk?'rgba(200,210,230,.10)':'rgba(60,80,120,.08)';
+    path(g,pts);g.closePath();g.fill();
+    if(f.sk!==Q.act||solid){g.strokeStyle=ink;g.globalAlpha=solid?.7:.8;g.lineWidth=solid?1.2:1.5;g.lineJoin='round';g.stroke();g.globalAlpha=1}
+  });
+}
+function drawSketches(g,V){
+  var ink=col('--ink','#222');
+  g.lineWidth=1.8;g.lineJoin='round';g.lineCap='round';
+  Object.keys(Q.outl).forEach(function(id){
+    var s=AQ.skOf(id);if(!s||s.vis===false||id===Q.act)return;
+    g.strokeStyle=ink;g.globalAlpha=.85;
+    Q.outl[id].forEach(function(o){var pts=o.pts;for(var i=0;i<pts.length-1;i++)line3(g,V,pts[i],pts[i+1]);if(o.closed&&pts.length>2)line3(g,V,pts[pts.length-1],pts[0])});
+    g.globalAlpha=1;
+  });
+}
+function drawFree(g,V){
+  var fr=Q.sc&&Q.sc.free;if(!fr||!fr.bars.length)return;
+  g.strokeStyle=col('--ink','#222');g.lineWidth=3;g.lineCap='round';
+  fr.bars.forEach(function(b){var a=fr.nodes[b.a],c=fr.nodes[b.b];if(a&&c)line3(g,V,a,c)});
+  g.lineCap='butt';
+}
+function drawPlaneQuad(g,V){
+  var b=AQ.activePlane(),R=Q.R;if(!b||!R)return;
+  var c=[[0,0],[R.w,0],[R.w,R.h],[0,R.h]].map(function(q){return A.toWorld(b,R.cx+(q[0]-R.w/2)/R.s,R.cy-(q[1]-R.h/2)/R.s)});
+  var pts=clip(V,c);if(!pts)return;var acc=col('--acc','#c4420f');
+  path(g,pts);g.closePath();g.fillStyle=acc;g.globalAlpha=.05;g.fill();g.globalAlpha=.45;g.strokeStyle=acc;g.lineWidth=1.2;g.setLineDash([6,4]);g.stroke();g.setLineDash([]);g.globalAlpha=1;
+}
+AQ.draw=function(){
+  var cv=$q('q3cv'),ov=$q('q3ov');if(!cv||!Q.V)return;
+  var V=Q.V,g=setup(cv);
+  drawGrid(g,V);drawPlaneQuad(g,V);drawSketches(g,V);drawFaces(g,V);drawFree(g,V);
+  var o=setup(ov);drawOverlay(o,V);
+};
+function drawOverlay(o,V){
+  var acc=col('--acc','#c4420f');
+  /* hover / selection */
+  var sel=Q.sel;
+  function face(f,fill,alpha,lw){var pts=clip(V,f.poly3);if(!pts)return;path(o,pts);o.closePath();o.globalAlpha=alpha;o.fillStyle=acc;o.fill();o.globalAlpha=.95;o.strokeStyle=acc;o.lineWidth=lw;o.stroke();o.globalAlpha=1}
+  if(Q.hover&&Q.tool){var hf=Q.faces.filter(function(f){return f.sk===Q.hover.sk&&f.fid===Q.hover.fid})[0];if(hf)face(hf,acc,.14,1.6)}
+  if(sel&&sel.sk){
+    var fs=Q.faces.filter(function(f){return f.sk===sel.sk&&(sel.fid?f.fid===sel.fid:true)&&(sel.fid||!f._ext||true)});
+    if(sel.fid)fs.forEach(function(f){face(f,acc,.32,2.5)});
+    else{o.strokeStyle=acc;o.lineWidth=3;o.lineJoin='round';o.globalAlpha=.9;(Q.outl[sel.sk]||[]).forEach(function(oo){var pts=oo.pts;for(var i=0;i<pts.length-1;i++)AQ.line3(o,V,pts[i],pts[i+1]);if(oo.closed&&pts.length>2)AQ.line3(o,V,pts[pts.length-1],pts[0])});o.globalAlpha=1}
+  }
+  var t=Q.tool&&AQ.tools[Q.tool];if(t&&t.draw)t.draw(o,V);
+}
+AQ.drawText=function(o,txt,x,y,opt){opt=opt||{};o.font='600 13px system-ui,-apple-system,sans-serif';var w=o.measureText(txt).width+12,h=22,bx=x-w/2,by=y-h/2;
+  o.fillStyle=col('--card','#fff');o.globalAlpha=.95;o.strokeStyle=col('--line','#bbb');o.lineWidth=1;o.beginPath();if(o.roundRect)o.roundRect(bx,by,w,h,6);else o.rect(bx,by,w,h);o.fill();o.stroke();o.globalAlpha=1;
+  o.fillStyle=opt.color||col('--ink','#222');o.textAlign='center';o.textBaseline='middle';o.fillText(txt,x,y+.5)};
+AQ.dot=function(o,x,y,r,c){o.beginPath();o.arc(x,y,r,0,Math.PI*2);o.fillStyle=c||col('--acc','#c4420f');o.fill();o.lineWidth=2;o.strokeStyle=col('--card','#fff');o.stroke()};
+})();
+
+/* TASK-AQ ui 3: the 3D-only tools. Orbit / Pan live in aq_draw.js. Each tool = {enter,leave,down,move,up,hover,cancel,draw,typed}. Points are wrap-local pixels. */
+(function(){
+var A=AQV,Q=AQ.Q,T=AQ.tools;
+function $q(id){return document.getElementById(id)}
+function esc(t){return String(t).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+var AXV={x:[1,0,0],y:[0,1,0],z:[0,0,1]},AXC={x:'#d93025',y:'#1a9d3c',z:'#2a5bd7'},AXN={x:'red',y:'green',z:'blue'};
+function ray(p){return Q.V.ray(p[0],p[1])}
+function scr(p3){var q=Q.V.project(p3);return [q.x,q.y,q.ok]}
+function acc(){return AQ.cssv('--acc','#c4420f')}
+function mm(v){try{return fmt(v)}catch(e){return String(Math.round(v))}}
+function unitName(){var u=$q('unit');return u?u.value:'mm'}
+function lenTxt(v){return mm(v)+' '+unitName()}
+function parseLen(s){s=String(s).trim();if(!s)return NaN;try{var u=window.pu&&pu(s);if(isFinite(u))return u}catch(e){}return parseFloat(s)}
+function gstep(){try{return ED.snap?gridStep():0}catch(e){return 0}}
+function snapNum(d,st){st=st||gstep();if(st>0)return Math.round(d/st)*st;return Math.round(d)}
+/* ------------------------------------------------------------------ picking */
+function pickFace(p){
+  var r=ray(p),best=null;
+  Q.faces.forEach(function(f){
+    var sk=AQ.skOf(f.sk);if(!sk||sk.vis===false)return;
+    var dn=A.dot(r.d,f._n);if(Math.abs(dn)<1e-7)return;
+    var t=A.dot(A.sub(f._o,r.o),f._n)/dn;if(t<=0)return;
+    var pt=A.add(r.o,A.mul(r.d,t)),d=A.sub(pt,f._o),l=[A.dot(d,f._u),A.dot(d,f._v)];
+    if(!A.inPoly(l,f._2))return;
+    if(!best||t<best.t-1e-6||(Math.abs(t-best.t)<=1e-6&&f.sk===Q.act&&best.f.sk!==Q.act))best={f:f,t:t,pt:pt};
+  });
+  return best;
+}
+function pickOutline(p){
+  var best=null,tol=16;
+  Object.keys(Q.outl).forEach(function(id){var s=AQ.skOf(id);if(!s||s.vis===false)return;
+    Q.outl[id].forEach(function(o){var pts=o.pts,n=pts.length;for(var i=0;i<(o.closed?n:n-1);i++){var a=Q.V.seg(pts[i],pts[(i+1)%n]);if(!a)continue;var d=A.segDist(p[0],p[1],a[0],a[1],a[2],a[3]);if(d<tol&&(!best||d<best.d))best={sk:id,d:d}}})});
+  return best;
+}
+AQ.pickFace=pickFace;AQ.pickOutline=pickOutline;
+/* 3D point under the pointer: snap to known points, else along the axis lock, else on a face, else on a fallback plane */
+function pick3(p,o){
+  o=o||{};var V=Q.V,best=null,bd=18,r=ray(p);
+  Q.snap.forEach(function(s){var q=V.project(s.p);if(!q.ok)return;var d=Math.hypot(q.x-p[0],q.y-p[1]);if(d<bd){bd=d;best=s}});
+  if(best&&!(o.lock&&o.from))return {p:best.p.slice(),label:best.l,snap:true};
+  if(o.lock&&o.from){
+    var ax=AXV[o.lock],s=A.rayLine(r,o.from,ax);if(s!=null){var q=A.add(o.from,A.mul(ax,s));return {p:q,label:'On '+AXN[o.lock]+' axis',axis:o.lock}}
+  }
+  var h=pickFace(p);if(h)return {p:h.pt,label:'On face',face:h.f};
+  var pl=o.plane||{o:o.from?[0,0,o.from[2]]:[0,0,0],n:[0,0,1]};
+  var q=A.rayPlane(r,pl);if(q)return {p:q.p,label:'On '+(o.from?'level':'ground')};
+  return null;
+}
+AQ.pick3=pick3;
+/* ------------------------------------------------------------------ context bar */
+function ctx(btns){
+  var c=$q('q3ctx');c.innerHTML='';
+  btns.forEach(function(b){var e=document.createElement('button');e.type='button';e.className='q-b'+(b.on?' on':'')+(b.pri?' pri':'');e.textContent=b.t;if(b.title)e.title=b.title;if(b.aria)e.setAttribute('aria-label',b.aria);e.onclick=function(ev){ev.stopPropagation();b.f()};c.appendChild(e)});
+  c.classList.toggle('on',btns.length>0);var w=$q('edwrap');if(w)w.classList.toggle('q3c',btns.length>0);
+}
+AQ.ctx=ctx;
+function lockBtns(extra){
+  var b=['x','y','z'].map(function(a){return {t:a.toUpperCase(),on:Q.lock===a,title:'Lock to the '+AXN[a]+' axis',aria:'Lock '+AXN[a]+' axis',f:function(){Q.lock=Q.lock===a?null:a;var t=T[Q.tool];t&&t.ctx&&t.ctx();AQ.req()}}});
+  return b.concat(extra||[]);
+}
+function copyBtn(){return {t:'Copy',on:Q.copy,title:'Make a copy instead of moving',f:function(){Q.copy=!Q.copy;var t=T[Q.tool];t&&t.ctx&&t.ctx()}}}
+function select(sel){Q.sel=sel;AQ.req()}
+function skBasis(id){return AQ.planeOf(id)}
+function skCentre(id){
+  var pts=[];(Q.outl[id]||[]).forEach(function(o){o.pts.forEach(function(p){pts.push(p)})});Q.faces.forEach(function(f){if(f.sk===id)f.poly3.forEach(function(p){pts.push(p)})});
+  if(!pts.length){var b=skBasis(id);return b?b.o.slice():[0,0,0]}
+  var lo=[1e18,1e18,1e18],hi=[-1e18,-1e18,-1e18];pts.forEach(function(p){for(var k=0;k<3;k++){lo[k]=Math.min(lo[k],p[k]);hi[k]=Math.max(hi[k],p[k])}});return [0,1,2].map(function(k){return (lo[k]+hi[k])/2});
+}
+function sketchName(id){var s=AQ.skOf(id);return s?s.name:id}
+function activate(id){if(Q.act!==id){try{SC3.activate(id)}catch(e){}AQ.refresh();AQ.updateChips()}}
+/* ------------------------------------------------------------------ Select */
+T.sel3={
+  enter:function(){this.ctx()},
+  leave:function(){},
+  down:function(p){Q.td.p0=p;Q.td.moved=false},
+  move:function(p){var d=Q.td;if(!d)return;if(Math.hypot(p[0]-d.p0[0],p[1]-d.p0[1])>9)d.moved=true;},
+  hover:function(p){var h=pickFace(p);var k=h?h.f.sk+'|'+h.f.fid:'';if(k!==Q._hk){Q._hk=k;Q.hover=h?{sk:h.f.sk,fid:h.f.fid}:null;AQ.req()}},
+  up:function(p,e,pp){
+    if(Q.td&&Q.td.moved)return;
+    var h=pickFace(p);
+    if(h){select({sk:h.f.sk,fid:h.f.fid});if(h.f.sk!==Q.act)activate(h.f.sk)}
+    else{var o=pickOutline(p);if(o){select({sk:o.sk});if(o.sk!==Q.act)activate(o.sk)}else select(null)}
+    this.ctx();AQ.req();
+  },
+  ctx:function(){
+    var s=Q.sel;if(!s){ctx([]);return}
+    var f=s.fid?Q.faces.filter(function(x){return x.sk===s.sk&&x.fid===s.fid})[0]:null,b=[];
+    var sk=AQ.skOf(s.sk);
+    if(f)b.push({t:'Push/Pull',f:function(){AQ.setTool3('push');var t=T.push;t.arm(s)}},{t:'Plane here',title:'New sketch plane on this face',f:function(){planeOnFace(f)}});
+    if(sk&&sk.ext)b.push({t:'Edit solid',title:'Height, taper, rings',f:function(){AQ.openPull()}});
+    b.push({t:'Move',f:function(){AQ.setTool3('mov3')}},{t:'Square-on',f:function(){AQ.lookAtPlane()}});
+    ctx(b);
+    var tx=sketchName(s.sk)+(f?(f._kind==='top'?' - top face':f._kind==='side'?' - side face':f._kind==='bottom'?' - bottom face':' - face'):' - sketch');
+    AQ.toast(tx,1800);
+  }
+};
+/* ------------------------------------------------------------------ Plane on face */
+function outward(f,pl){var pn=A.unit(A.cross(pl.u,pl.v)),n=f._n;if(A.dot(pn,n)<0){return {name:pl.name,o:pl.o,u:pl.u,v:A.mul(pl.v,-1)}}return {name:pl.name,o:pl.o,u:pl.u,v:pl.v}}
+function planeOnFace(f,name){
+  var pl=null;try{pl=SC3.planeFromFace({sk:f.sk,fid:f.fid})}catch(e){}
+  if(!pl){AQ.toast('Could not make a plane on that face');return null}
+  pl=outward(f,pl);
+  AQ.snap('New plane');
+  var n=AQ.Q.sc?AQ.Q.sc.sketches.length+1:2,id=SC3.add({name:name||('Plane '+n),o:pl.o,u:pl.u,v:pl.v});
+  SC3.activate(id);AQ.refresh();AQ.updateChips();Q.R=null;
+  select({sk:id});
+  /* look square-on at the new plane */
+  setTimeout(function(){var b=AQ.planeOf(id);if(b){var c=A.add(b.o,A.add(A.mul(b.u,0),A.mul(b.v,0)));AQ.animTo(A.lookAt(Q.cam,b,{centre:f.anchor3||c,dist:Math.max(300,Math.min(Q.cam.dist,4000))}),380)}},0);
+  AQ.setTool3Silent&&0;
+  return id;
+}
+T.pof={
+  enter:function(){ctx([]);Q.sel=null;AQ.toast('Tap a face to put a sketch plane on it',2200)},
+  down:function(p){Q.td.p0=p;Q.td.moved=false},
+  move:function(p){var d=Q.td;if(d&&Math.hypot(p[0]-d.p0[0],p[1]-d.p0[1])>9)d.moved=true},
+  hover:function(p){var h=pickFace(p);var k=h?h.f.sk+'|'+h.f.fid:'';if(k!==Q._hk){Q._hk=k;Q.hover=h?{sk:h.f.sk,fid:h.f.fid}:null;AQ.req()}},
+  up:function(p){
+    if(Q.td&&Q.td.moved)return;var h=pickFace(p);
+    if(!h){AQ.toast('No face there. Tap a face.');return}
+    planeOnFace(h.f);Q.hover=null;
+    /* back to 2D editing on the new plane */
+    setTimeout(function(){try{setTool('sel')}catch(e){}},0);
+  }
+};
+AQ.planeOnFace=planeOnFace;
+/* ------------------------------------------------------------------ Push / Pull */
+T.push={
+  op:null,
+  enter:function(){ctx([]);if(Q.sel&&Q.sel.fid)this.arm(Q.sel);else AQ.toast('Drag a face, or tap it and type a distance',2200)},
+  arm:function(sel){
+    var f=Q.faces.filter(function(x){return x.sk===sel.sk&&x.fid===sel.fid})[0];if(!f)return;
+    this.start(f,f.anchor3||f.poly3[0]);
+  },
+  start:function(f,pt){
+    var n=f._kind==='sketch'?AQ.planeOf(f.sk).n:f._n;
+    this.op={f:f,n:n,o:pt,d:0,s0:null,moved:false,kind:f._kind,sk:f.sk};
+    select({sk:f.sk,fid:f.fid});this.ctx();this.vcb();AQ.req();
+  },
+  ctx:function(){var op=this.op;if(!op){ctx([]);return}
+    ctx([{t:'Cancel',f:function(){T.push.op=null;AQ.vcbHide();ctx([]);AQ.req()}},{t:'Apply',pri:true,f:function(){T.push.commit(T.push.op.d)}}])},
+  vcb:function(){var op=this.op;if(op)AQ.vcbShow('Distance',op.d?mm(op.d):'')},
+  s:function(p){var op=this.op,s=A.rayLine(ray(p),op.o,op.n);return s},
+  down:function(p){
+    var d=Q.td;d.p0=p;d.moved=false;var op=this.op;
+    if(op&&op.armed){var s=this.s(p);op.s0=s==null?0:s-op.d;d.cont=true;return}
+    var h=pickFace(p);
+    if(!h){d.none=true;return}
+    this.start(h.f,h.pt);op=this.op;var s=this.s(p);op.s0=s==null?0:s;d.cont=true;
+  },
+  move:function(p){
+    var d=Q.td,op=this.op;if(!d||!op||d.none)return;
+    if(Math.hypot(p[0]-d.p0[0],p[1]-d.p0[1])>6)d.moved=true;if(!d.moved)return;
+    var s=this.s(p);if(s==null)return;
+    var v=snapNum(s-op.s0);op.d=v;op.moved=true;this.vcb();AQ.req();
+  },
+  up:function(p){
+    var op=this.op;
+    if(!op||(Q.td&&Q.td.none))return;
+    var moved=op.moved;op.armed=true;
+    if(moved&&Math.abs(op.d)>=1){this.commit(op.d)}else{op.moved=false;this.ctx();this.vcb();AQ.req()}
+  },
+  cancel:function(){if(this.op){this.op.d=0;this.op.moved=false}AQ.req()},
+  typed:function(v){var op=this.op;if(!op)return false;var d=parseLen(v);if(!isFinite(d))return false;this.commit(d);return true},
+  commit:function(d){
+    var op=this.op;if(!op||!isFinite(d)||Math.abs(d)<1e-6){this.op=null;AQ.vcbHide();ctx([]);AQ.req();return}
+    var f=op.f,sk=op.sk,s=AQ.skOf(sk),made=null;
+    AQ.snap('Push/Pull');
+    try{
+      if(op.kind==='sketch'){
+        var b=AQ.planeOf(sk),nf=Q.faces.filter(function(x){return x.sk===sk&&!x._ext}).length,tgt=sk;
+        if(nf>1||(s&&s.ext)){ /* several shapes on this plane: pull up only the tapped one, as a new sketch on the same plane */
+          tgt=SC3.add({name:'Solid '+(AQ.Q.sc.sketches.length+1),o:b.o,u:b.u,v:b.v});SC3.activate(tgt);
+          var pp={closed:true,pts:f.poly3.map(function(q){var l=A.toPlane(b,q);return [l[0],l[1],0]})};try{newPath(pp)}catch(e){ED.paths.push(pp)}try{edChanged(1)}catch(e){}
+        }
+        if(d>0)SC3.extrude(tgt,{h:d,dir:'up'});
+        else{SC3.moveSketch(tgt,A.mul(b.n,d));SC3.extrude(tgt,{h:-d,dir:'up'})}
+        made=tgt;
+      }else if(op.kind==='top'&&s&&s.ext){
+        var e=JSON.parse(JSON.stringify(s.ext)),nh=e.h+(e.dir==='centre'?2:1)*d;
+        if(nh<1){SC3.unextrude(sk)}else{e.h=nh;SC3.extrude(sk,e)}
+        made=sk;
+      }else{ /* side / bottom of a solid: new plane on the face, pulled out */
+        if(d<=0){AQ.toast('Pull the face outwards. Cutting into a solid is not available.');this.op=null;AQ.vcbHide();ctx([]);Q.log.pop();AQ.req();return}
+        var id=planeOnFaceQuiet(f);
+        if(id){SC3.extrude(id,{h:d,dir:'up'});made=id}
+      }
+    }catch(e){console.error('push/pull',e)}
+    this.op=null;AQ.vcbHide();ctx([]);AQ.refresh();AQ.updateChips();
+    if(made){select({sk:made});if(made!==Q.act)activate(made)}
+    AQ.req();
+  },
+  draw:function(o,V){
+    var op=this.op;if(!op)return;var f=op.f,c=acc(),off=A.mul(op.n,op.d);
+    var base=f.poly3,top=base.map(function(q){return A.add(q,off)});
+    var tp=AQ.clip(V,top);
+    if(tp){o.beginPath();tp.forEach(function(q,i){i?o.lineTo(q[0],q[1]):o.moveTo(q[0],q[1])});o.closePath();o.globalAlpha=.3;o.fillStyle=c;o.fill();o.globalAlpha=1;o.strokeStyle=c;o.lineWidth=2;o.stroke()}
+    o.strokeStyle=c;o.lineWidth=1.4;o.setLineDash([5,4]);base.forEach(function(q,i){AQ.line3(o,V,q,top[i])});o.setLineDash([]);
+    var m=A.add(op.o,off),q=V.project(m);if(q.ok){AQ.line3(o,V,op.o,m);AQ.drawText(o,(op.d>=0?'+':'')+lenTxt(op.d),q.x,q.y-16)}
+    var s0=V.project(op.o);if(s0.ok)AQ.dot(o,s0.x,s0.y,5,c);
+  }
+};
+function planeOnFaceQuiet(f){
+  var pl=null;try{pl=SC3.planeFromFace({sk:f.sk,fid:f.fid})}catch(e){}if(!pl)return null;
+  pl=outward(f,pl);
+  var n=AQ.Q.sc.sketches.length+1,id=SC3.add({name:'Plane '+n,o:pl.o,u:pl.u,v:pl.v});
+  SC3.activate(id);
+  /* the face outline becomes the new sketch's shape */
+  var b=SC3.basis(id),pts=f.poly3.map(function(q){var l=A.toPlane(b,q);return [l[0],l[1],0]});
+  var path={closed:true,pts:pts};try{newPath(path)}catch(e){ED.paths.push(path)}
+  try{edChanged(1)}catch(e){}
+  return id;
+}
+/* ------------------------------------------------------------------ Move / Copy */
+function skFaces3(id){return Q.faces.filter(function(f){return f.sk===id})}
+function ghost(o,V,id,xf,col,fill){
+  var c=col||acc();o.strokeStyle=c;o.lineWidth=2;o.lineJoin='round';
+  skFaces3(id).forEach(function(f){var pts=AQ.clip(V,f.poly3.map(xf));if(!pts)return;o.beginPath();pts.forEach(function(q,i){i?o.lineTo(q[0],q[1]):o.moveTo(q[0],q[1])});o.closePath();if(fill){o.globalAlpha=.16;o.fillStyle=c;o.fill();o.globalAlpha=1}o.stroke()});
+  (Q.outl[id]||[]).forEach(function(oo){var pts=oo.pts.map(xf),n=pts.length;for(var i=0;i<n-1;i++)AQ.line3(o,V,pts[i],pts[i+1]);if(oo.closed&&n>2)AQ.line3(o,V,pts[n-1],pts[0])});
+}
+T.mov3={
+  op:null,
+  enter:function(){this.op=null;if(Q.sel&&Q.sel.sk)AQ.toast('Moving '+sketchName(Q.sel.sk)+'. Drag it, or lock an axis and type a distance.',2400);else AQ.toast('Tap or drag a sketch to move it',2000);this.ctx()},
+  ctx:function(){ctx(lockBtns([copyBtn()]))},
+  leave:function(){this.op=null},
+  plane:function(op){var b=AQ.planeOf(op.sk),n=b?b.n:[0,0,1];return {o:op.base,n:n}},
+  delta:function(p){
+    var op=this.op,r=ray(p),d=[0,0,0];
+    if(Q.lock){var ax=AXV[Q.lock],s=A.rayLine(r,op.base,ax);if(s==null)return null;var st=gstep();if(st)s=Math.round(s/st)*st;else s=Math.round(s);d=A.mul(ax,s)}
+    else{
+      var pl=this.plane(op);if(Math.abs(A.dot(r.d,pl.n))<.17)pl={o:op.base,n:[0,0,1]};
+      var q=A.rayPlane(r,pl);if(!q)return null;d=A.sub(q.p,op.base);var st2=gstep();if(st2)d=d.map(function(x){return Math.round(x/st2)*st2});else d=d.map(Math.round)}
+    return d;
+  },
+  down:function(p){
+    var h=pickFace(p),sk=h?h.f.sk:(Q.sel&&Q.sel.sk),base=h?h.pt:null;
+    if(!sk){Q.td.none=true;this.op=null;return}
+    if(!base){var c=skCentre(sk);base=c}
+    select({sk:sk});Q.td.p0=p;Q.td.moved=false;
+    this.op={sk:sk,base:base,d:[0,0,0],dir:null};
+    this.ctx();AQ.vcbShow('Distance','');AQ.req();
+  },
+  move:function(p){
+    var d=Q.td;if(!d||d.none||!this.op)return;if(Math.hypot(p[0]-d.p0[0],p[1]-d.p0[1])>7)d.moved=true;if(!d.moved)return;
+    var dl=this.delta(p);if(!dl)return;this.op.d=dl;var l=A.len(dl);if(l>1e-6)this.op.dir=A.mul(dl,1/l);AQ.vcbShow('Distance',l?mm(l):'');AQ.req();
+  },
+  up:function(){
+    var op=this.op;if(!op||(Q.td&&Q.td.none))return;
+    if(A.len(op.d)>=1)this.commit(op.d);else{AQ.req()}
+  },
+  cancel:function(){this.op=null;AQ.vcbHide();AQ.req()},
+  typed:function(v){
+    var op=this.op;if(!op)return false;var n=parseLen(v);if(!isFinite(n))return false;
+    var dir=Q.lock?AXV[Q.lock]:op.dir;if(!dir){AQ.toast('Lock X, Y or Z first, or drag to give a direction');return false}
+    this.commit(A.mul(dir,n));return true;
+  },
+  commit:function(d3){
+    var op=this.op;if(!op)return;AQ.snap(Q.copy?'Copy':'Move');var id=op.sk;
+    try{if(Q.copy){var nid=SC3.dup(id);if(nid){SC3.moveSketch(nid,d3);id=nid}}else SC3.moveSketch(id,d3)}catch(e){console.error(e)}
+    this.op=null;AQ.vcbHide();AQ.refresh();AQ.updateChips();select({sk:id});if(Q.copy&&id!==Q.act)activate(id);AQ.req();
+  },
+  draw:function(o,V){
+    var op=this.op;if(!op||A.len(op.d)<1e-6)return;var d=op.d;
+    ghost(o,V,op.sk,function(q){return A.add(q,d)},null,true);
+    var a=V.project(op.base),b=V.project(A.add(op.base,d));
+    if(a.ok&&b.ok){o.strokeStyle=Q.lock?AXC[Q.lock]:acc();o.lineWidth=2;o.setLineDash([6,4]);AQ.line3(o,V,op.base,A.add(op.base,d));o.setLineDash([]);AQ.dot(o,a.x,a.y,4);AQ.drawText(o,lenTxt(A.len(d)),b.x,b.y-16)}
+  }
+};
+/* ------------------------------------------------------------------ Rotate */
+function rotP(p,c,ax,ang){var v=A.sub(p,c),cs=Math.cos(ang),sn=Math.sin(ang),k=A.cross(ax,v);return A.add(c,A.add(A.add(A.mul(v,cs),A.mul(k,sn)),A.mul(ax,A.dot(ax,v)*(1-cs))))}
+AQ.rotP=rotP;
+T.rot3={
+  op:null,pivotMode:false,
+  axis:function(){return Q.lock||'z'},
+  enter:function(){this.op=null;this.pivotMode=false;AQ.toast(Q.sel&&Q.sel.sk?'Rotating '+sketchName(Q.sel.sk)+'. Pick the axis, then drag round.':'Tap a sketch to rotate it',2400);this.ctx()},
+  ctx:function(){
+    var self=this,b=['x','y','z'].map(function(a){return {t:a.toUpperCase(),on:self.axis()===a,title:'Rotate about the '+AXN[a]+' axis',aria:'Rotate about the '+AXN[a]+' axis',f:function(){Q.lock=a;self.ctx();AQ.req()}}});
+    b.push({t:'Pivot',on:this.pivotMode,title:'Tap to place the pivot point',f:function(){self.pivotMode=!self.pivotMode;self.ctx();if(self.pivotMode)AQ.toast('Tap the point to turn about',2000)}});
+    ctx(b);
+  },
+  leave:function(){this.op=null;this.pivotMode=false},
+  mkOp:function(sk){var piv=(this.op&&this.op.sk===sk&&this.op.pivot)||skCentre(sk);return {sk:sk,pivot:piv,a0:null,ang:0}},
+  plane:function(op){var ax=AXV[this.axis()];return {o:op.pivot,n:ax}},
+  angleAt:function(p,op){
+    var ax=AXV[this.axis()],q=A.rayPlane(ray(p),this.plane(op));if(!q)return null;
+    var b1=Math.abs(ax[2])>.9?[1,0,0]:A.unit(A.cross([0,0,1],ax)),b2=A.cross(ax,b1),v=A.sub(q.p,op.pivot);
+    return Math.atan2(A.dot(v,b2),A.dot(v,b1));
+  },
+  down:function(p){
+    var d=Q.td;d.p0=p;d.moved=false;
+    if(this.pivotMode){var pk=pick3(p,{});if(pk&&this.op){this.op.pivot=pk.p;this.pivotMode=false;this.ctx();AQ.req()}else if(pk){var sk=Q.sel&&Q.sel.sk;if(sk){this.op=this.mkOp(sk);this.op.pivot=pk.p;this.pivotMode=false;this.ctx();AQ.req()}}d.none=true;return}
+    var h=pickFace(p),sk=h?h.f.sk:(this.op&&this.op.sk)||(Q.sel&&Q.sel.sk);
+    if(!sk){d.none=true;return}
+    if(!this.op||this.op.sk!==sk)this.op=this.mkOp(sk);
+    select({sk:sk});var a=this.angleAt(p,this.op);this.op.a0=a;this.op.ang=0;AQ.vcbShow('Angle','');AQ.req();
+  },
+  move:function(p){
+    var d=Q.td,op=this.op;if(!d||d.none||!op||op.a0==null)return;if(Math.hypot(p[0]-d.p0[0],p[1]-d.p0[1])>7)d.moved=true;if(!d.moved)return;
+    var a=this.angleAt(p,op);if(a==null)return;var da=a-op.a0;while(da>Math.PI)da-=2*Math.PI;while(da<-Math.PI)da+=2*Math.PI;
+    var deg=da*180/Math.PI;if(ED.ang)deg=Math.round(deg/15)*15;else deg=Math.round(deg*2)/2;
+    op.ang=deg*Math.PI/180;AQ.vcbShow('Angle',String(Math.round(deg*10)/10));AQ.req();
+  },
+  up:function(){var op=this.op;if(!op)return;if(Math.abs(op.ang)>1e-4)this.commit(op.ang);else AQ.req()},
+  cancel:function(){if(this.op)this.op.ang=0;AQ.vcbHide();AQ.req()},
+  typed:function(v){var op=this.op;if(!op)return false;var n=parseFloat(v);if(!isFinite(n))return false;this.commit(n*Math.PI/180);return true},
+  commit:function(ang){
+    var op=this.op;AQ.snap('Rotate');
+    try{SC3.rotateSketch(op.sk,op.pivot,AXV[this.axis()],ang)}catch(e){console.error(e)}
+    var sk=op.sk,piv=op.pivot;this.op=null;AQ.vcbHide();AQ.refresh();select({sk:sk});this.op=this.mkOp(sk);this.op.pivot=piv;AQ.req();
+  },
+  draw:function(o,V){
+    var op=this.op;if(!op)return;var ax=AXV[this.axis()],c=op.pivot,ang=op.ang;
+    var L=Math.max(200,Q.cam.dist*.12);o.strokeStyle=AXC[this.axis()];o.lineWidth=2;o.setLineDash([7,4]);AQ.line3(o,V,A.add(c,A.mul(ax,-L)),A.add(c,A.mul(ax,L)));o.setLineDash([]);
+    var q=V.project(c);if(q.ok)AQ.dot(o,q.x,q.y,5,AXC[this.axis()]);
+    if(Math.abs(ang)>1e-6){ghost(o,V,op.sk,function(p){return rotP(p,c,ax,ang)},null,true);if(q.ok)AQ.drawText(o,Math.round(ang*1800/Math.PI)/10+'\u00b0',q.x,q.y-18)}
+  }
+};
+/* ------------------------------------------------------------------ Tape measure */
+T.tape={
+  op:null,
+  enter:function(){this.op=null;ctx([{t:'Clear',f:function(){T.tape.op=null;AQ.vcbHide();AQ.req()}}])},
+  leave:function(){this.op=null},
+  down:function(p){Q.td.p0=p;Q.td.moved=false},
+  move:function(p){var d=Q.td;if(!d)return;if(Math.hypot(p[0]-d.p0[0],p[1]-d.p0[1])>9)d.moved=true;this.cur(p)},
+  hover:function(p){this.cur(p)},
+  cur:function(p){var pk=pick3(p,{});if(!pk)return;if(this.op&&!this.op.b){this.op.cur=pk}else Q.tapeHover=pk;AQ.req()},
+  up:function(p){
+    var pk=pick3(p,{});if(!pk)return;
+    if(!this.op||this.op.b){this.op={a:pk,b:null,cur:pk}}
+    else{this.op.b=pk;this.op.cur=null;var d=A.sub(pk.p,this.op.a.p);AQ.vcbShow('Length',mm(A.len(d)))}
+    AQ.req();
+  },
+  cancel:function(){},
+  draw:function(o,V){
+    var op=this.op,c=acc();
+    if(Q.tapeHover&&(!op||op.b)){var h=V.project(Q.tapeHover.p);if(h.ok){AQ.dot(o,h.x,h.y,5,c);if(Q.tapeHover.label)AQ.drawText(o,Q.tapeHover.label,h.x,h.y-18)}}
+    if(!op)return;var b=op.b||op.cur;
+    var a=V.project(op.a.p);if(a.ok)AQ.dot(o,a.x,a.y,5,c);
+    if(!b)return;var e=V.project(b.p);
+    o.strokeStyle=c;o.lineWidth=2;o.setLineDash([6,4]);AQ.line3(o,V,op.a.p,b.p);o.setLineDash([]);
+    if(e.ok){AQ.dot(o,e.x,e.y,5,c);var d=A.sub(b.p,op.a.p),m=V.project(A.mul(A.add(op.a.p,b.p),.5));if(m.ok){AQ.drawText(o,lenTxt(A.len(d)),m.x,m.y-16);
+      if(op.b)AQ.drawText(o,'dx '+mm(d[0])+'  dy '+mm(d[1])+'  dz '+mm(d[2]),m.x,m.y+10)}}
+  }
+};
+/* ------------------------------------------------------------------ free 3D line (bars) */
+function freeOf(sc){var f=sc.free||{nodes:[],bars:[]};f.nodes=f.nodes||[];f.bars=f.bars||[];return f}
+function nodeIdx(f,p){for(var i=0;i<f.nodes.length;i++)if(A.len(A.sub(f.nodes[i],p))<.5)return i;f.nodes.push([+p[0].toFixed(3),+p[1].toFixed(3),+p[2].toFixed(3)]);return f.nodes.length-1}
+function addBar(a,b){
+  if(A.len(A.sub(a,b))<1)return false;
+  AQ.snap('3D line');var f=null;try{f=SC3.getFree()}catch(e){}f=f||{nodes:[],bars:[]};f.nodes=f.nodes||[];f.bars=f.bars||[];
+  var ia=nodeIdx(f,a),ib=nodeIdx(f,b);
+  var dup=f.bars.some(function(x){return x.a===ia&&x.b===ib||x.a===ib&&x.b===ia});
+  if(!dup)f.bars.push({a:ia,b:ib,role:'Bar',up:null});
+  SC3.setFree(f);AQ.refresh();AQ.req();return true;
+}
+AQ.addBar=addBar;
+T.bar3={
+  op:null,
+  enter:function(){this.op=null;this.ctx();AQ.toast('Tap the start point, then the end point',2000)},
+  ctx:function(){var self=this;ctx(lockBtns([{t:'Done',pri:true,f:function(){self.op=null;AQ.vcbHide();AQ.req()}}]))},
+  leave:function(){this.op=null},
+  down:function(p){Q.td.p0=p;Q.td.moved=false},
+  move:function(p){var d=Q.td;if(!d)return;if(Math.hypot(p[0]-d.p0[0],p[1]-d.p0[1])>9)d.moved=true;this.cur(p)},
+  hover:function(p){this.cur(p)},
+  last:function(){return this.op&&this.op.pts.length?this.op.pts[this.op.pts.length-1]:null},
+  cur:function(p){var pk=pick3(p,{lock:Q.lock,from:this.last()});this.hov=pk;if(this.op&&pk){this.op.cur=pk;var l=A.len(A.sub(pk.p,this.last()));AQ.vcbShow('Length',l?mm(l):'')}AQ.req()},
+  up:function(p){
+    var from=this.last(),pk=pick3(p,{lock:Q.lock,from:from});if(!pk)return;
+    var q=pk.p;if(from&&Q.lock){var st=gstep();/* keep exact along the axis */}
+    if(!this.op)this.op={pts:[q],cur:pk};
+    else{if(addBar(from,q))this.op.pts.push(q);else this.op.pts=[q]}
+    AQ.vcbShow('Length','');AQ.req();
+  },
+  cancel:function(){},
+  typed:function(v){
+    var op=this.op,from=this.last();if(!op||!from)return false;var n=parseLen(v);if(!isFinite(n))return false;
+    var dir=Q.lock?AXV[Q.lock]:(op.cur?A.unit(A.sub(op.cur.p,from)):null);if(!dir||!A.len(dir)){AQ.toast('Move towards the direction, or lock an axis');return false}
+    var q=A.add(from,A.mul(dir,n));if(addBar(from,q))op.pts.push(q);AQ.vcbShow('Length','');AQ.req();return true;
+  },
+  draw:function(o,V){
+    var c=acc(),from=this.last();
+    if(this.hov&&this.hov.p){var h=V.project(this.hov.p);if(h.ok){AQ.dot(o,h.x,h.y,5,this.hov.snap?c:'#888');if(this.hov.label)AQ.drawText(o,this.hov.label,h.x,h.y-18)}}
+    if(from){var a=V.project(from);if(a.ok)AQ.dot(o,a.x,a.y,5,c);
+      if(this.hov&&this.hov.p){o.strokeStyle=Q.lock?AXC[Q.lock]:c;o.lineWidth=3;o.setLineDash([6,4]);AQ.line3(o,V,from,this.hov.p);o.setLineDash([]);var m=V.project(A.mul(A.add(from,this.hov.p),.5));if(m.ok)AQ.drawText(o,lenTxt(A.len(A.sub(this.hov.p,from))),m.x,m.y-16)}}
+  }
+};
+/* ------------------------------------------------------------------ typed value box */
+function typedGo(){
+  var i=$q('q3v'),t=T[Q.tool];if(!t||!t.typed)return;
+  if(t.typed(i.value))i.value='';
+}
+document.addEventListener('DOMContentLoaded',function(){});
+AQ.bindVcb=function(){
+  var i=$q('q3v');if(!i||i._aq)return;i._aq=1;
+  i.addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();typedGo()}if(e.key==='Escape'){AQ.endOp();AQ.req()}});
+  $q('q3ok').onclick=typedGo;$q('q3x').onclick=function(){var t=T[Q.tool];t&&t.cancel&&t.cancel();AQ.endOp();if(t&&t.enter)t.enter();AQ.req()};
+};
+var _st=AQ.start;AQ.start=function(){var r=_st.apply(this,arguments);if(r)AQ.bindVcb();return r};
+/* ending the current operation resets the tools' own state */
+})();
+
+/* TASK-AQ ui 4: plane chip / sketch list / New plane menu / Pull up sheet (bottom sheets inside the editor card, never over the tool rows). */
+(function(){
+var A=AQV,Q=AQ.Q,T=AQ.tools;
+function $q(id){return document.getElementById(id)}
+function esc(t){return String(t).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function mm(v){try{return fmt(v)}catch(e){return String(Math.round(v))}}
+function unitName(){var u=$q('unit');return u?u.value:'mm'}
+function parseLen(s,d){s=String(s).trim();if(s==='')return d;try{var u=window.pu&&pu(s);if(isFinite(u))return u}catch(e){}var n=parseFloat(s);return isFinite(n)?n:d}
+function ico(d){return '<svg viewBox="0 0 24 24" aria-hidden="true">'+d+'</svg>'}
+var IC={eye:'<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',eyeoff:'<path d="M3 3l18 18M10.6 5.1A10 10 0 0 1 12 5c6 0 10 7 10 7a17 17 0 0 1-3.3 4M6.5 6.6C3.7 8.4 2 12 2 12s4 7 10 7c1.6 0 3-.4 4.3-1"/>',
+ dup:'<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>',del:'<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/>',ren:'<path d="M4 20h4L19 9l-4-4L4 16z"/>'};
+var S={kind:null,sheet:null,np:{kind:'ground',off:0},del:null,ren:null};
+function sheet(){return $q('q-sheet')}
+function closeSheet(){var s=sheet();s.classList.remove('open');s.innerHTML='';S.sheet=null;S.del=null;S.ren=null;AQ.layout&&0}
+AQ.closeSheet=closeSheet;
+function openSheet(kind){S.sheet=kind;sheet().classList.add('open');render();AQ.park&&AQ.park()}
+function render(){if(S.sheet==='planes')renderPlanes();else if(S.sheet==='pull')renderPull()}
+AQ.sheetRefresh=function(){if(S.sheet&&sheet().classList.contains('open')&&!sheet().contains(document.activeElement))render()};
+/* ------------------------------------------------------------------ plane list */
+function planeName(b){
+  var n=b.n,d=A.dot(b.o,n),ax=function(v){return Math.abs(v)>.9999};
+  var off=Math.abs(d)<.01?'':' at '+mm(Math.abs(d))+' '+unitName();
+  if(ax(n[2]))return (Math.abs(d)<.01?'Ground plane':'Horizontal'+(d>0?' up':' down')+off);
+  if(ax(n[1]))return 'Front-back plane'+off;if(ax(n[0]))return 'Side plane'+off;return 'Angled plane';
+}
+function renderPlanes(){
+  var sc=SC3.get(),h='<h3><span>Sketch planes</span><button type="button" class="q-b" id="qs-x" aria-label="Close" style="min-height:44px">Done</button></h3>';
+  sc.sketches.forEach(function(s){
+    var b=AQ.planeOf(s.id),act=s.id===sc.active,vis=s.vis!==false;
+    var sub=(b?planeName(b):'')+(s.ext?', pulled up '+mm(s.ext.h)+' '+unitName():'');
+    if(S.ren===s.id){h+='<div class="q-sk act" data-id="'+esc(s.id)+'"><input class="nm" id="qs-rn" value="'+esc(s.name)+'" aria-label="Sketch name" style="border:1px solid var(--line);border-radius:8px;min-height:40px;margin:2px;font-size:16px;background:var(--bg)"><button type="button" class="ib" data-a="rok" aria-label="Save name">'+ico('<path d="M5 12l5 5 9-10"/>')+'</button></div>';return}
+    h+='<div class="q-sk'+(act?' act':'')+'" data-id="'+esc(s.id)+'"><button type="button" class="ib'+(vis?'':' off')+'" data-a="eye" aria-label="'+(vis?'Hide':'Show')+' '+esc(s.name)+'" title="'+(vis?'Hide':'Show')+'">'+ico(vis?IC.eye:IC.eyeoff)+'</button>'+
+     '<button type="button" class="nm" data-a="act" aria-label="Edit '+esc(s.name)+'">'+(act?'&#9679; ':'')+esc(s.name)+'<small>'+esc(sub)+'</small></button>'+
+     '<button type="button" class="ib" data-a="ren" aria-label="Rename '+esc(s.name)+'" title="Rename">'+ico(IC.ren)+'</button>'+
+     '<button type="button" class="ib" data-a="dup" aria-label="Copy '+esc(s.name)+'" title="Copy">'+ico(IC.dup)+'</button>'+
+     '<button type="button" class="ib" data-a="del" aria-label="Delete '+esc(s.name)+'" title="Delete" style="'+(S.del===s.id?'background:var(--acc);color:var(--accfg);min-width:64px;font-weight:600':'')+'">'+(S.del===s.id?'Sure?':ico(IC.del))+'</button></div>';
+  });
+  if(S.ren){var r=sheet().querySelector('#qs-rn');}
+  h+='<div class="row"><button type="button" class="q-b pri" id="qs-new">'+ico('<path d="M12 5v14M5 12h14"/>')+' New plane</button></div>';
+  if(S.np.open)h+=newPlaneHTML();
+  var shd=sheet();if(shd._ph===h&&shd.innerHTML===shd._pi)return;/* nothing changed: keep the buttons and any typed text */
+  shd.innerHTML=h;shd._ph=h;shd._pi=shd.innerHTML;wirePlanes();
+  if(S.ren){var inp=$q('qs-rn');if(inp){inp.focus();inp.select()}}
+}
+function newPlaneHTML(){
+  var k=S.np.kind,kinds=[['ground','Ground'],['front','Front'],['side','Side'],['face','On a face'],['par','Parallel to this'],['p3','3 points']];
+  var h='<div class="row" role="group" aria-label="New plane type">'+kinds.map(function(x){return '<button type="button" class="q-b'+(k===x[0]?' on':'')+'" data-k="'+x[0]+'">'+x[1]+'</button>'}).join('')+'</div>';
+  if(k==='ground'||k==='front'||k==='side'||k==='par'){h+='<div class="row"><label class="f">Offset ('+esc(unitName())+')<input id="qs-off" inputmode="decimal" value="'+mm(S.np.off||0)+'" autocomplete="off"></label><button type="button" class="q-b pri" id="qs-mk">Add plane</button></div>'}
+  else if(k==='face')h+='<div class="row"><span style="font-size:13px;color:var(--mut)">Tap a face in the 3D view. The plane opens on it.</span><button type="button" class="q-b pri" id="qs-mk">Pick a face</button></div>';
+  else h+='<div class="row"><span style="font-size:13px;color:var(--mut)">Tap three points in the 3D view.</span><button type="button" class="q-b pri" id="qs-mk">Pick 3 points</button></div>';
+  return h;
+}
+function sk(id){return (Q.sc&&Q.sc.sketches||[]).filter(function(s){return s.id===id})[0]}
+function wirePlanes(){
+  var sh=sheet();
+  $q('qs-x')&&($q('qs-x').onclick=closeSheet);
+  [].forEach.call(sh.querySelectorAll('.q-sk'),function(row){
+    var id=row.dataset.id;
+    [].forEach.call(row.querySelectorAll('[data-a]'),function(b){b.onclick=function(){rowAct(id,b.dataset.a)}});
+  });
+  var inp=$q('qs-rn');if(inp)inp.addEventListener('keydown',function(e){if(e.key==='Enter')rowAct(S.ren,'rok')});
+  $q('qs-new')&&($q('qs-new').onclick=function(){S.np.open=!S.np.open;render()});
+  [].forEach.call(sh.querySelectorAll('[data-k]'),function(b){b.onclick=function(){S.np.kind=b.dataset.k;render()}});
+  $q('qs-mk')&&($q('qs-mk').onclick=makePlane);
+  var off=$q('qs-off');if(off)off.addEventListener('keydown',function(e){if(e.key==='Enter')makePlane()});
+}
+function rowAct(id,a){
+  S.del=a==='del'?S.del:null;
+  if(a==='act'){if(Q.act!==id){AQ.snap&&0;SC3.activate(id);afterActivate(id)}render();return}
+  if(a==='eye'){var s=sk(id);if(s){AQ.snap('Show / hide');SC3.vis(id,s.vis===false);AQ.refresh();AQ.updateChips();AQ.req()}render();return}
+  if(a==='dup'){AQ.snap('Copy sketch');var n=SC3.dup(id);if(n){SC3.activate(n);afterActivate(n)}render();return}
+  if(a==='ren'){S.ren=id;render();return}
+  if(a==='rok'){var v=($q('qs-rn').value||'').trim();if(v)SC3.rename(id,v);S.ren=null;AQ.refresh();AQ.updateChips();render();return}
+  if(a==='del'){
+    if(S.del!==id){S.del=id;render();return}
+    S.del=null;var sc2=SC3.get();if(sc2.sketches.length<=1){AQ.toast('A drawing needs at least one sketch');render();return}
+    AQ.snap('Delete sketch');SC3.remove(id);AQ.refresh();afterActivate(Q.act);render();return}
+}
+function afterActivate(id){
+  AQ.refresh();AQ.updateChips();Q.sel=null;
+  if(Q.on){Q.R=null;AQ.refit(true);AQ.req()}else{
+    var s=sk(id);var empty=!s||!(s.paths&&s.paths.length);if(empty){try{fitView()}catch(e){}}
+    try{edRender()}catch(e){}
+  }
+  try{edInsp&&edInsp()}catch(e){}
+}
+AQ.afterActivate=afterActivate;
+function makePlane(){
+  var k=S.np.kind,off=parseLen(($q('qs-off')||{}).value,0);S.np.off=off;
+  var o,u,v,name;
+  if(k==='face'){closeSheet();AQ.setTool3('pof');return}
+  if(k==='p3'){closeSheet();AQ.setTool3('pt3');return}
+  var sp;
+  if(k==='ground'||k==='front'||k==='side'){sp=SC3.standardPlane(k,off);name=sp.name||({ground:'Ground',front:'Front',side:'Side'}[k]);if(off)name+=' '+mm(off)}
+  else{sp=SC3.planeParallel(Q.act,off);name='Parallel'+(off?' '+mm(off):'')}
+  o=sp.o;u=sp.u;v=sp.v;
+  newPlane(name,o,u,v);
+}
+function newPlane(name,o,u,v){
+  AQ.snap('New plane');
+  var id=SC3.add({name:name,o:o,u:u,v:v});SC3.activate(id);AQ.refresh();
+  afterActivate(id);S.np.open=false;
+  if(Q.on){var b=AQ.planeOf(id);if(b)AQ.animTo(A.lookAt(Q.cam,b,{centre:A.add(b.o,A.add(A.mul(b.u,400),A.mul(b.v,300))),dist:Math.max(1200,Q.cam.dist)}),380)}
+  render();return id;
+}
+AQ.newPlane=newPlane;
+AQ.openPlanes=function(){if(S.sheet==='planes'&&sheet().classList.contains('open')){closeSheet();return}S.np.open=false;openSheet('planes')};
+/* three points tool (entered from the New plane menu) */
+T.pt3={
+  op:null,
+  enter:function(){this.op={pts:[]};AQ.ctx([{t:'Cancel',f:function(){T.pt3.op=null;AQ.setTool3('sel3')}}]);AQ.toast('Tap point 1 of 3',1800)},
+  leave:function(){this.op=null},
+  down:function(p){Q.td.p0=p;Q.td.moved=false},
+  move:function(p){var d=Q.td;if(d&&Math.hypot(p[0]-d.p0[0],p[1]-d.p0[1])>9)d.moved=true},
+  up:function(p){
+    if(Q.td&&Q.td.moved)return;var pk=AQ.pick3(p,{});if(!pk||!this.op)return;this.op.pts.push(pk.p);
+    if(this.op.pts.length<3){AQ.toast('Tap point '+(this.op.pts.length+1)+' of 3',1500);AQ.req();return}
+    var pts=this.op.pts;this.op=null;
+    if(A.len(A.cross(A.sub(pts[1],pts[0]),A.sub(pts[2],pts[0])))<1e-3){AQ.toast('Those points are in a line. Pick three that are not.');this.op={pts:[]};return}
+    var b=SC3.planeFrom3(pts[0],pts[1],pts[2]);if(!b){AQ.toast('Those points are in a line. Pick three that are not.');this.op={pts:[]};return}newPlane('3-point plane',b.o,b.u,b.v);
+    setTimeout(function(){try{setTool('sel')}catch(e){}},0);
+  },
+  cancel:function(){},
+  draw:function(o,V){var op=this.op;if(!op)return;op.pts.forEach(function(p){var q=V.project(p);if(q.ok)AQ.dot(o,q.x,q.y,5)})}
+};
+/* ------------------------------------------------------------------ pull up */
+function dflt(s){
+  var h=300;try{var e=SC3.extDefaults&&SC3.extDefaults(s.id);if(e&&e.h)h=e.h;else h=AJ.defaults((s&&s.paths||[]).filter(function(p){return p.closed})).h||300}catch(x){}return Math.round(h);
+}
+function renderPull(){
+  var sc=SC3.get(),s=sc.sketches.filter(function(x){return x.id===sc.active})[0];if(!s){closeSheet();return}
+  var e=s.ext||null,d=S.pull&&S.pull.id===s.id?S.pull.d:null;
+  if(!d){d=Object.assign({h:dflt(s),dir:'up',taper:100,twist:0,top:'ring',bottom:true,mid:0},e||{});S.pull={id:s.id,d:d,snapped:false}}
+  var hasClosed=(s.paths||[]).some(function(p){return p.closed});
+  var seg=function(id,items,val){return '<div class="q-seg" id="'+id+'" role="group">'+items.map(function(i){return '<button type="button" data-v="'+i[0]+'" class="'+(String(val)===String(i[0])?'on':'')+'" aria-pressed="'+(String(val)===String(i[0]))+'">'+i[1]+'</button>'}).join('')+'</div>'};
+  var h='<h3><span>'+(e?'Edit solid':'Pull up')+' - '+esc(s.name)+'</span><button type="button" class="q-b" id="qs-x" aria-label="Close">Done</button></h3>';
+  if(!hasClosed&&!e)h+='<p style="margin:4px 0;font-size:13px;color:var(--mut)">This sketch has no closed shape yet. Pulling up still stands the lines up as a frame.</p>';
+  h+='<div class="row"><label class="f">Height ('+esc(unitName())+')<input id="pu-h" inputmode="decimal" value="'+mm(d.h)+'" autocomplete="off"></label>'+
+    '<label class="f">Top taper (%)<input id="pu-t" inputmode="decimal" value="'+d.taper+'" autocomplete="off"></label>'+
+    '<label class="f">Twist (deg)<input id="pu-w" inputmode="decimal" value="'+d.twist+'" autocomplete="off"></label>'+
+    '<label class="f">Mid rings<input id="pu-m" inputmode="numeric" value="'+d.mid+'" autocomplete="off"></label></div>'+
+    '<div class="row"><span style="font-size:13px;color:var(--mut)">Direction</span>'+seg('pu-dir',[['up','Up'],['centre','Both sides']],d.dir)+'<span style="font-size:13px;color:var(--mut)">Top</span>'+seg('pu-top',[['open','Open'],['ring','Ring'],['brace','Brace']],d.top)+
+    '<button type="button" class="q-b'+(d.bottom?' on':'')+'" id="pu-bot" aria-pressed="'+!!d.bottom+'">Bottom bars</button></div>'+
+    '<div class="row"><button type="button" class="q-b pri" id="pu-go">'+(e?'Update solid':'Pull up')+'</button>'+(e?'<button type="button" class="q-b" id="pu-rm">Flatten again</button>':'')+'</div>';
+  sheet().innerHTML=h;
+  var rd=function(){d.h=Math.max(1,parseLen($q('pu-h').value,d.h));d.taper=Math.max(0,parseFloat($q('pu-t').value)||0);d.twist=parseFloat($q('pu-w').value)||0;d.mid=Math.max(0,Math.min(6,Math.round(parseFloat($q('pu-m').value)||0)))};
+  $q('qs-x').onclick=closeSheet;
+  ['pu-dir','pu-top'].forEach(function(id){[].forEach.call($q(id).querySelectorAll('button'),function(b){b.onclick=function(){rd();d[id==='pu-dir'?'dir':'top']=b.dataset.v;if(s.ext)apply(s.id,d);else renderPull()}})});
+  $q('pu-bot').onclick=function(){rd();d.bottom=!d.bottom;if(s.ext)apply(s.id,d);else renderPull()};
+  ['pu-h','pu-t','pu-w','pu-m'].forEach(function(id){var el=$q(id);el.addEventListener('change',function(){rd();if(s.ext)apply(s.id,d)});el.addEventListener('keydown',function(ev){if(ev.key==='Enter'){ev.preventDefault();rd();apply(s.id,d)}})});
+  $q('pu-go').onclick=function(){rd();apply(s.id,d)};
+  if($q('pu-rm'))$q('pu-rm').onclick=function(){AQ.snap('Flatten');SC3.unextrude(s.id);S.pull=null;AQ.refresh();AQ.updateChips();AQ.req();render()};
+}
+function apply(id,d){
+  AQ.snap('Pull up');
+  var o={h:d.h,dir:d.dir,taper:d.taper,twist:d.twist,top:d.top,bottom:!!d.bottom,mid:d.mid,flat:false};
+  try{SC3.extrude(id,o)}catch(e){console.error('extrude',e);AQ.toast('Could not pull this sketch up');return}
+  AQ.refresh();AQ.updateChips();AQ.req();S.pull={id:id,d:d};renderPullKeep();
+}
+function renderPullKeep(){if(S.sheet==='pull')renderPull()}
+AQ.openPull=function(){if(S.sheet==='pull'&&sheet().classList.contains('open')){closeSheet();return}S.pull=null;openSheet('pull')};
+AQ.pullApply=apply;
+
+/* ------------------------------------------------------------------ continuing to Details / Check / Save with a 3D scene */
+function sceneIs3D(){
+  var sc;try{sc=SC3.get()}catch(e){return false}
+  if(sc.sketches.length>1)return true;
+  if(sc.sketches.some(function(s){return s.ext}))return true;
+  if(sc.free&&sc.free.bars&&sc.free.bars.length)return true;
+  var s0=sc.sketches[0];if(s0){var b=AQ.planeOf(s0.id);if(b&&(Math.abs(b.n[2])<.9999||Math.abs(b.o[2])>1e-6))return true}
+  return false;
+}
+AQ.sceneIs3D=sceneIs3D;
+function toBars(){
+  var m;try{m=SC3.model()}catch(e){m=null}
+  if(!m||!m.bars||!m.bars.length){AQ.toast('Nothing to build yet. Pull a sketch up, or draw some lines.');return false}
+  closeSheet();
+  try{B3M.set(JSON.parse(JSON.stringify(m)),{open:false});B3M.open()}catch(e){console.error('to bars',e);return false}
+  return true;
+}
+AQ.toBars=toBars;
+function toSketch(){
+  setMode('draw');N.go(2);setTimeout(function(){try{AQ.layout();Q.R=null;AQ.refit&&AQ.refit(true);AQ.req()}catch(e){}},60);
+}
+AQ.toSketch=toSketch;
+if(typeof N!=='undefined'&&N.go){
+  var _go=N.go;
+  N.go=function(n){
+    if(AQ.Q.started&&MODE==='draw'&&N.step===2&&n===3&&sceneIs3D()){if(!toBars())return;return _go.call(N,3)}
+    var r=_go.apply(this,arguments);
+    try{if(MODE==='draw'&&n===2){setTimeout(function(){AQ.layout();if(Q.on){Q.R=null;AQ.refit(true);AQ.req()}},40)}}catch(e){}
+    return r;
+  };
+}
+/* the old free-bar editor gets a way back to the sketches */
+var _bf=buildForm;buildForm=function(){var r=_bf.apply(this,arguments);try{addBack()}catch(e){}return r};
+function addBack(){
+  var ed=$q('b3ed');if(!ed||$q('q-tosk')||!AQ.Q.started)return;
+  var b=document.createElement('button');b.type='button';b.id='q-tosk';b.className='q-b';b.textContent='Back to sketches';b.title='Go back to the sketch planes of this drawing';b.style.margin='6px 0';b.onclick=toSketch;ed.insertBefore(b,ed.firstChild);
+}
+})();
+
+
+(function(){try{if(window.SC3&&AQ.start)AQ.start()}catch(e){if(window.console)console.error("aq start",e)}})();
+/* ===== TASK-AQ END ===== */
 ORIGP3=$('p3').innerHTML;edInit();['pnum','pcol'].forEach(function(i){$(i).onchange=function(){render()}});tiles();pick('cone');
 </script>
 </body>
