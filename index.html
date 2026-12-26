@@ -8475,6 +8475,7 @@ N.units=function(){qa2('.su em[data-k=len]').forEach(function(e){e.textContent=u
 N.stepBy=function(c){if(c.id==='f_kf')return .05;if(c.id==='f_ir')return .02;if(c.hasAttribute('data-i'))return /^f_(fa|fs)$/.test(c.id)?5:1;return {mm:1,cm:.5,'in':.125,ft:.1}[unitT()]||1};
 N.validate=function(){
   qa2('#fs input,#szm input').forEach(function(c){
+    if(c.type==='hidden')return;
     var l=c.parentNode,ve=q('.ve',l),msgT='',v=parseFloat(c.value);
     if(l.style.display==='none'){if(ve)ve.remove();c.classList.remove('bad');return}
     if(c.value.trim()===''||!isFinite(v))msgT='Type a number, for example '+(c.defaultValue||'20')+'.';
@@ -19439,7 +19440,10 @@ AQ.start=function(){
   AQ.bindGestures&&AQ.bindGestures();
   return true;
 };
-AQ.refit=refit;AQ.setView=setView;AQ.layout=layout;AQ.activePlane=activePlane;AQ.skOf=skOf;AQ.planeOf=planeOf;AQ.hide=hideTip;AQ.showTip=showTip;AQ.wrapSize=wrapSize;AQ.wrapOrigin=wrapOrigin;AQ.cam=function(c){if(c){Q.cam=c;req()}return Q.cam};
+AQ.refit=refit;/* the old bar-picker entry '3D builder (draw in 3D)' had a dead-end editor: send it to Sketch in its 3D view */
+(function(){var busy=false;function redirect(){if(busy)return;busy=true;try{setMode('draw');var tl=document.querySelector('.tile[data-p=blank]')||document.querySelector('.tile');if(tl)tl.click();var nx=document.getElementById('nx');if(nx)nx.click();setTimeout(function(){try{AQ.setView(true)}catch(e){}busy=false},500)}catch(e){busy=false}}
+document.addEventListener('click',function(e){try{var tl=e.target&&e.target.closest&&e.target.closest('.tile');if(tl&&!busy&&typeof MODE!=='undefined'&&MODE==='bar'&&/3D builder/i.test(tl.textContent)){e.preventDefault();e.stopPropagation();redirect()}}catch(x){}},true);})();
+AQ.setView=setView;AQ.layout=layout;AQ.activePlane=activePlane;AQ.skOf=skOf;AQ.planeOf=planeOf;AQ.hide=hideTip;AQ.showTip=showTip;AQ.wrapSize=wrapSize;AQ.wrapOrigin=wrapOrigin;AQ.cam=function(c){if(c){Q.cam=c;req()}return Q.cam};
 })();
 
 /* TASK-AQ ui 2: gestures (two fingers always orbit/zoom/pan, mouse wheel / right / middle drag) and the canvas layers under and over the hosted 2D editor. */
